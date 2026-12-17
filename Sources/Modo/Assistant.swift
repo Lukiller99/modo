@@ -254,8 +254,7 @@ final class AssistantStore {
 
     @MainActor static func describe(_ d: ModoStore.Draft) -> String {
         let object: [String: Any] = ["name": d.id, "description": d.desc, "keep": ModoStore.items(d.keep), "open": ModoStore.items(d.open), "urls": ModoStore.items(d.urls),
-                                     "servicesOn": ModoStore.items(d.servicesOn), "servicesOff": ModoStore.items(d.servicesOff), "keepAwake": d.keepAwake, "muteSound": d.muteSound,
-                                     "shutdownSims": d.shutdownSims, "freeOllama": d.freeOllama, "ollama": d.ollama, "ollamaModel": d.ollama ? d.ollamaModel : ""]
+                                     "keepAwake": d.keepAwake, "muteSound": d.muteSound]
         let data = (try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])) ?? Data()
         return String(decoding: data, as: UTF8.self)
     }
@@ -295,27 +294,20 @@ final class AssistantStore {
         } ?? ""
         return """
         Eres el asistente de Modo, una app de macOS que cambia el Mac entre «modos»: al activar uno se cierran las apps que no hacen falta, \
-        se abren las que sí, y se encienden o apagan servicios. Tu trabajo: convertir lo que pide la persona en UN modo.
+        se abren las que sí. Tu trabajo: convertir lo que pide la persona en UN modo.
         Responde SOLO con un objeto JSON válido, sin texto antes ni después ni bloques de código, con estas claves:
         {"name": "palabra en minúsculas, sin espacios ni acentos (máx. 20 letras)",
          "description": "una frase corta en español",
          "keep": ["apps que se quedan abiertas"],
          "open": ["apps que se abren al entrar"],
          "urls": ["https://… direcciones que se abren"],
-         "servicesOn": ["servicios de launchd que se encienden"],
-         "servicesOff": ["servicios de launchd que se apagan"],
          "keepAwake": true o false,
          "muteSound": true o false (silenciar el sonido mientras dura el modo),
-         "shutdownSims": true o false (solo true si la persona programa apps de iOS),
-         "freeOllama": true o false,
-         "ollama": true o false,
-         "ollamaModel": "modelo de Ollama o cadena vacía",
          "note": "una frase opcional para la persona: qué decidiste y por qué"}
         Reglas:
         - Todo lo que no esté en «keep» se cierra. Sé conservador: mejor dejar una app de más que cerrar algo útil.
         - Usa SOLO apps de esta lista, con el nombre exacto: \(c.apps.joined(separator: ", ")).
-        - Usa SOLO servicios de esta lista (si no hay ninguno adecuado, deja la lista vacía): \(c.services.isEmpty ? "(ninguno)" : c.services.joined(separator: ", ")).
-        - Modelos de Ollama instalados: \(c.ollamaModels.isEmpty ? "(ninguno)" : c.ollamaModels.joined(separator: ", ")). Pon «ollama» en true solo si la persona pide IA local y el modelo está en esa lista.
+        - No puedes configurar servicios, comandos de Terminal ni Ollama: eso lo hace la persona.
         - Finder, Claude y Modo siempre se quedan abiertos; no hace falta ponerlos.
         - Estos nombres ya existen, elige otro: \(c.existingModes.joined(separator: ", ")).
         - No inventes apps, servicios ni direcciones.\(editing)
@@ -432,11 +424,6 @@ final class AssistantStore {
             }
             return out
         }
-        let services = Set(context.services).union(context.extraServices)
-        func svc(_ key: String, _ fallback: String) -> [String] {
-            list(key, fallback).filter { s in if services.contains(s) { return true }; notes.append("El servicio «\(s)» no existe y lo quité."); return false }
-        }
-
         var d = b
         if base == nil {
             var name = ModoStore.slug((object["name"] as? String) ?? "")
@@ -451,19 +438,10 @@ final class AssistantStore {
         d.keep = apps("keep", b.keep).joined(separator: ", ")
         d.open = apps("open", b.open).joined(separator: ", ")
         d.urls = list("urls", b.urls).filter { $0.hasPrefix("https://") || $0.hasPrefix("http://") }.joined(separator: ", ")
-        d.servicesOn = svc("servicesOn", b.servicesOn).joined(separator: ", ")
-        d.servicesOff = svc("servicesOff", b.servicesOff).joined(separator: ", ")
         d.keepAwake = flag("keepAwake", b.keepAwake)
         d.muteSound = flag("muteSound", b.muteSound)
         // Los comandos de Terminal (runOnStart / runOnLeave) los escribe solo la persona: el asistente no los toca y se conservan tal cual
-        d.shutdownSims = flag("shutdownSims", b.shutdownSims)
-        d.freeOllama = flag("freeOllama", b.freeOllama)
-        d.ollama = false
-        if flag("ollama", b.ollama) {
-            let model = (object["ollamaModel"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? b.ollamaModel
-            if context.ollamaModels.contains(model) || (b.ollama && model == b.ollamaModel) { d.ollama = true; d.ollamaModel = model; d.freeOllama = false }
-            else { notes.append("Ese modelo de Ollama no está instalado; dejé la opción apagada.") }
-        }
+        // Servicios, simuladores y Ollama tampoco los toca el asistente: se conservan como estaban
         d.error = nil
         if let note = object["note"] as? String, !note.isEmpty { notes.insert(note, at: 0) }
         d.note = notes.isEmpty ? nil : notes.joined(separator: " ")

@@ -292,8 +292,9 @@ struct CoreHeat: View {
 struct ProcessBars: View {
     let rows: [ProcessRow]
     let tint: Color
-    let format: (Double) -> String
+    var closable = true                   // false: solo se mira (la lista de CPU no deja cerrar procesos)
     var preselect: String? = nil          // solo para las capturas de prueba
+    let format: (Double) -> String
     @State private var selected: String?
     @State private var target: ProcessTarget?
     @State private var message: String?
@@ -321,6 +322,7 @@ struct ProcessBars: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .allowsHitTesting(closable)
                 if isSelected, let target { actionBar(target) }
             }
         }
@@ -393,7 +395,7 @@ private struct CPUPanel: View {
                 CoreHeat(cores: stats.cores, groups: stats.coreGroups)
             }
             SectionLabel("Procesos que más usan")
-            ProcessBars(rows: rows, tint: Theme.cpu) { String(format: "%.1f%%", $0) }
+            ProcessBars(rows: rows, tint: Theme.cpu, closable: false) { String(format: "%.1f%%", $0) }
         }
         .task(id: tracker.open.contains(.cpu)) {
             while tracker.open.contains(.cpu), !Task.isCancelled { rows = await stats.topProcessesByCPU(); try? await Task.sleep(for: .seconds(3)) }

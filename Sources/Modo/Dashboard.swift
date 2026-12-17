@@ -274,7 +274,7 @@ struct DashboardPane: View {
         let cards: [AnyView] = [
             AnyView(processor(i)), AnyView(memory(i)), AnyView(storage(i)), AnyView(graphics(i)),
             AnyView(sensors), AnyView(thisMac(i)),
-            AnyView(DashCard(title: "Procesos · CPU", icon: "cpu", tint: Theme.cpu) { ProcessBars(rows: cpuRows, tint: Theme.cpu) { String(format: "%.1f%%", $0) } }),
+            AnyView(DashCard(title: "Procesos · CPU", icon: "cpu", tint: Theme.cpu) { ProcessBars(rows: cpuRows, tint: Theme.cpu, closable: false) { String(format: "%.1f%%", $0) } }),
             AnyView(DashCard(title: "Procesos · Memoria", icon: "memorychip", tint: Theme.ram) { ProcessBars(rows: ramRows, tint: Theme.ram) { formatBytes($0, memory: true) } }),
         ]
         let rows = stride(from: 0, to: cards.count, by: columns).map { Array(cards[$0 ..< min($0 + columns, cards.count)]) }

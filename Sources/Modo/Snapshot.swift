@@ -97,11 +97,11 @@ enum Snapshot {
             }
             let sel = rows.first { ProcessKiller.resolve($0).canClose }?.name
             await shot("19-procesos", VStack(alignment: .leading) {
-                ProcessBars(rows: rows, tint: Theme.ram, format: { formatBytes($0, memory: true) }, preselect: sel)
+                ProcessBars(rows: rows, tint: Theme.ram, preselect: sel, format: { formatBytes($0, memory: true) })
             }.padding(16).frame(width: 340, height: 520, alignment: .top).background(Color(nsColor: .windowBackgroundColor)), wait: 1.5)
             let blockedName = rows.first { !ProcessKiller.resolve($0).canClose }?.name
             await shot("20-procesos-bloqueado", VStack(alignment: .leading) {
-                ProcessBars(rows: rows, tint: Theme.ram, format: { formatBytes($0, memory: true) }, preselect: blockedName)
+                ProcessBars(rows: rows, tint: Theme.ram, preselect: blockedName, format: { formatBytes($0, memory: true) })
             }.padding(16).frame(width: 340, height: 520, alignment: .top).background(Color(nsColor: .windowBackgroundColor)), wait: 1.5)
         }
         // Asistente: pantalla vacía y, si se pide, una prueba real con el comando «claude» (el borrador no se guarda)
