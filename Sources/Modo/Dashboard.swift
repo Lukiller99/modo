@@ -229,9 +229,19 @@ struct DashboardPane: View {
 
     // MARK: Cabecera
 
+    /// El ícono real de este Mac, el mismo que ves en Finder (si macOS no lo da, un símbolo)
+    @ViewBuilder
+    private func macIcon(_ i: MacInfo) -> some View {
+        if let icon = NSImage(named: NSImage.computerName) {
+            Image(nsImage: icon).resizable().interpolation(.high).scaledToFit().frame(width: 76, height: 76)
+        } else {
+            IconBadge(symbol: i.symbol, tint: Theme.accent, size: 58)
+        }
+    }
+
     private func header(_ i: MacInfo) -> some View {
         HStack(spacing: 16) {
-            IconBadge(symbol: i.symbol, tint: Theme.accent, size: 58)
+            macIcon(i)
             VStack(alignment: .leading, spacing: 4) {
                 Text(i.chip.isEmpty ? "Este Mac" : "\(i.modelName) (\(i.chipShort))").font(.system(size: 24, weight: .bold))
                 Text("\(i.macOS) · encendido hace \(uptimeText())").font(.callout).foregroundStyle(.secondary)
