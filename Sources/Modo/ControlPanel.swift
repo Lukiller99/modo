@@ -25,7 +25,7 @@ enum PanelSection: String, CaseIterable, Identifiable {
         case .widgets: "Los íconos de la barra de menú"
         case .modos: "Crea, edita y ordena lo que hace cada modo"
         case .asistente: "Crea y mejora modos con inteligencia artificial"
-        case .apariencia: "Tema y color de acento"
+        case .apariencia: "Tema, color y estilo de los widgets"
         case .permisos: "Lo que Modo necesita de macOS"
         case .general: "Arranque, carpetas y datos de la app"
         }
@@ -227,7 +227,7 @@ struct PanelView: View {
         case .modos:      ModesPane(store: store)
         case .asistente:  AssistantPane(store: store, assistant: state.assistant) { state.section = .modos }
         case .widgets:    WidgetsPane(stats: stats)
-        case .apariencia: AppearancePane()
+        case .apariencia: AppearancePane(stats: stats)
         case .permisos:   PermissionsPane(store: store)
         case .general:    GeneralPane(store: store)
         }
@@ -580,26 +580,7 @@ private struct WidgetsPane: View {
 
     var body: some View {
         PaneScroll {
-            VStack(alignment: .leading, spacing: 8) {
-                SectionLabel("Vista previa de la barra")
-                ZStack {
-                    RoundedRectangle(cornerRadius: Theme.corner, style: .continuous).fill(Color(white: 0.13))
-                    if stats.active.isEmpty {
-                        Text("Ningún widget activo").font(.callout).foregroundStyle(.white.opacity(0.5))
-                    } else {
-                        HStack(spacing: 0) {
-                            ForEach(stats.active) { kind in
-                                if kind == .modes {
-                                    ZigzagShape().stroke(.white, style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round)).frame(width: 14, height: 16).padding(.horizontal, 8)
-                                } else {
-                                    WidgetBarView(kind: kind, reading: stats.reading, compact: settings.statsStyle == .compacto, padding: settings.statsSpacing.padding).colorInvert()
-                                }
-                            }
-                        }
-                    }
-                }
-                .frame(height: 56)
-            }
+            WidgetBarPreview(stats: stats)
             VStack(alignment: .leading, spacing: 8) {
                 SectionLabel("Widgets · de izquierda a derecha")
                 VStack(spacing: 0) {
@@ -610,25 +591,11 @@ private struct WidgetsPane: View {
                 }.card(padding: 6)
             }
             VStack(alignment: .leading, spacing: 8) {
-                SectionLabel("Estilo de los números")
-                VStack(alignment: .leading, spacing: 14) {
-                    SettingRow(title: "Diseño", detail: "Apilado: nombre arriba y valor abajo. Compacto: una sola línea.") {
-                        Picker("", selection: Binding(get: { settings.statsStyle }, set: { settings.setStatsStyle($0) })) {
-                            ForEach(StatsStyle.allCases) { Text($0.title).tag($0) }
-                        }.labelsHidden().pickerStyle(.segmented).frame(width: 190)
-                    }
-                    Divider()
-                    SettingRow(title: "Espacio entre widgets", detail: "Más amplio se ve menos apretado en la barra.") {
-                        Picker("", selection: Binding(get: { settings.statsSpacing }, set: { settings.setStatsSpacing($0) })) {
-                            ForEach(StatsSpacing.allCases) { Text($0.title).tag($0) }
-                        }.labelsHidden().pickerStyle(.segmented).frame(width: 190)
-                    }
-                    Divider()
-                    SettingRow(title: "Actualizar cada", detail: "Más seguido gasta un poco más de batería.") {
-                        Picker("", selection: Binding(get: { settings.statsInterval }, set: { settings.setStatsInterval($0) })) {
-                            ForEach([1.0, 2.0, 5.0, 10.0], id: \.self) { Text("\(Int($0)) s").tag($0) }
-                        }.labelsHidden().pickerStyle(.segmented).frame(width: 190)
-                    }
+                SectionLabel("Actualización")
+                SettingRow(title: "Actualizar cada", detail: "Más seguido gasta un poco más de batería.") {
+                    Picker("", selection: Binding(get: { settings.statsInterval }, set: { settings.setStatsInterval($0) })) {
+                        ForEach([1.0, 2.0, 5.0, 10.0], id: \.self) { Text("\($0 == $0.rounded() ? "\(Int($0))" : "\($0)") s").tag($0) }
+                    }.labelsHidden().pickerStyle(.segmented).frame(width: 190)
                 }.card()
             }
         }
@@ -663,6 +630,7 @@ private struct WidgetsPane: View {
 // MARK: - Apariencia
 
 private struct AppearancePane: View {
+    let stats: StatsStore
     private let settings = AppSettings.shared
 
     var body: some View {
@@ -694,16 +662,53 @@ private struct AppearancePane: View {
                     Spacer(minLength: 0)
                 }.padding(.vertical, 4).card()
             }
-            VStack(alignment: .leading, spacing: 8) {
-                SectionLabel("Así se ve")
-                HStack(spacing: 12) {
-                    ModoLogo(size: 38)
-                    Chip(text: "Activo", tint: Theme.good)
-                    Chip(text: "Editado", tint: Theme.warn)
-                    Spacer()
-                    Button { } label: { Label("Activar", systemImage: "bolt.fill") }.buttonStyle(PrimaryButtonStyle()).frame(width: 140)
+            VStack(alignment: .leading, spacing: 12) {
+                SectionLabel("Widgets de la barra de menú")
+                WidgetBarPreview(stats: stats, showTitle: false)
+                VStack(alignment: .leading, spacing: 14) {
+                    SettingRow(title: "Diseño", detail: "Apilado: nombre arriba y valor abajo. Compacto: una sola línea.") {
+                        Picker("", selection: Binding(get: { settings.statsStyle }, set: { settings.setStatsStyle($0) })) {
+                            ForEach(StatsStyle.allCases) { Text($0.title).tag($0) }
+                        }.labelsHidden().pickerStyle(.segmented).frame(width: 190)
+                    }
+                    Divider()
+                    SettingRow(title: "Espacio entre widgets", detail: "Más amplio se ve menos apretado en la barra.") {
+                        Picker("", selection: Binding(get: { settings.statsSpacing }, set: { settings.setStatsSpacing($0) })) {
+                            ForEach(StatsSpacing.allCases) { Text($0.title).tag($0) }
+                        }.labelsHidden().pickerStyle(.segmented).frame(width: 190)
+                    }
                 }.card()
             }
+        }
+    }
+}
+
+/// La barra de menú tal como queda con los widgets activos (se redibuja al cambiar el estilo)
+private struct WidgetBarPreview: View {
+    let stats: StatsStore
+    var showTitle = true
+    private let settings = AppSettings.shared
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if showTitle { SectionLabel("Vista previa de la barra") }
+            ZStack {
+                RoundedRectangle(cornerRadius: Theme.corner, style: .continuous).fill(Color(white: 0.13))
+                if stats.active.isEmpty {
+                    Text("Ningún widget activo").font(.callout).foregroundStyle(.white.opacity(0.5))
+                } else {
+                    HStack(spacing: 0) {
+                        ForEach(stats.active) { kind in
+                            if kind == .modes {
+                                ZigzagShape().stroke(.white, style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round)).frame(width: 14, height: 16).padding(.horizontal, 8)
+                            } else {
+                                WidgetBarView(kind: kind, reading: stats.reading, compact: settings.statsStyle == .compacto, padding: settings.statsSpacing.padding).colorInvert()
+                            }
+                        }
+                    }
+                }
+            }
+            .frame(height: 56)
         }
     }
 }
