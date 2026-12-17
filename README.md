@@ -8,7 +8,7 @@ Free and open source. If it's useful and you'd like to buy me a coffee, the link
 
 ![Dashboard](docs/screenshots/dashboard.png)
 
-> **Heads up: the app's interface is in Spanish for now.** It works the same in any language, but every label and message is in Spanish. Pull requests for a translation are welcome.
+> **Language:** the app shows itself in English or Spanish automatically, following your Mac's language (any language other than Spanish gets English). Pull requests for more translations are welcome.
 
 ## What it does
 

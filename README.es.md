@@ -8,6 +8,8 @@ Gratis y de código abierto. Si te sirve y quieres darme un café, abajo está e
 
 ![Dashboard](docs/screenshots/dashboard.png)
 
+> **Idioma:** la app se muestra sola en español o en inglés según el idioma de tu Mac (cualquier idioma que no sea español usa inglés). Se aceptan pull requests con más traducciones.
+
 ## Qué hace
 
 - **Modos:** cada modo es una lista de apps que se quedan, apps y páginas que se abren, comandos opcionales al entrar o salir, y si el Mac se queda despierto o silencia el sonido. Antes de aplicar uno, Modo te muestra qué va a cerrar y solo actúa si confirmas.
