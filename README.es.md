@@ -6,7 +6,7 @@ Cambia tu Mac entre **modos** (trabajo, juegos, estudio…): cierra lo que sobra
 
 Gratis y de código abierto. Si te sirve y quieres darme un café, abajo está el enlace ☕
 
-![Dashboard](docs/screenshots/dashboard.png)
+![Dashboard](docs/screenshots/es/dashboard.png)
 
 > **Idioma:** la app se muestra sola en español o en inglés según el idioma de tu Mac (cualquier idioma que no sea español usa inglés). Se aceptan pull requests con más traducciones.
 
@@ -23,12 +23,12 @@ Gratis y de código abierto. Si te sirve y quieres darme un café, abajo está e
 
 | | |
 |---|---|
-| ![Widgets](docs/screenshots/widgets.png) | ![Apariencia](docs/screenshots/appearance.png) |
-| ![Modos](docs/screenshots/modes.png) | ![Asistente](docs/screenshots/assistant.png) |
+| ![Widgets](docs/screenshots/es/widgets.png) | ![Apariencia](docs/screenshots/es/appearance.png) |
+| ![Modos](docs/screenshots/es/modes.png) | ![Asistente](docs/screenshots/es/assistant.png) |
 
 La barra de menú con distintos estilos (color, tipografía y tamaño):
 
-![Estilos de la barra de menú](docs/screenshots/menubar-styles.png)
+![Estilos de la barra de menú](docs/screenshots/es/menubar-styles.png)
 
 ## Instalar
 

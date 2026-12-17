@@ -432,3 +432,13 @@
 "Último minuto" = "Last minute";
 "Últimos %@ minutos" = "Last %@ minutes";
 "≈ %@ kWh al mes" = "≈ %@ kWh per month";
+
+/* Dashboard: línea de detalle de las tarjetas */
+"Usuario %@ · Sistema %@" = "User %@ · System %@";
+"Swap %@ · Presión %@" = "Swap %@ · Pressure %@";
+"Render %@ · %@" = "Render %@ · %@";
+"SSD %@ · Máx. %@" = "SSD %@ · Max %@";
+"Pico %@ W" = "Peak %@ W";
+"Esta sesión %@" = "This session %@";
+"Rango %@–%@" = "Range %@–%@";
+"Pantalla" = "Display";

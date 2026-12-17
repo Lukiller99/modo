@@ -138,6 +138,7 @@ private struct LiveCard: View {
     let title: String
     let value: String
     var caption: String?
+    var detail: String?
     let tint: Color
     var series: [(values: [Double], color: Color)] = []
     var maxValue: Double = 1
@@ -150,13 +151,14 @@ private struct LiveCard: View {
                 Text(title.uppercased()).font(.system(size: 10, weight: .semibold)).tracking(0.7).foregroundStyle(.secondary)
                 Text(value).font(.system(size: 28, weight: .medium, design: .rounded)).monospacedDigit().foregroundStyle(tint).lineLimit(1).minimumScaleFactor(0.7)
                 Text(caption ?? " ").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                Text(detail ?? " ").font(.caption2).foregroundStyle(.tertiary).lineLimit(1).minimumScaleFactor(0.8)
             }
             .padding(.horizontal, 12).padding(.top, 12).padding(.bottom, hasChart ? 6 : 12)
             .frame(maxWidth: .infinity, alignment: .leading)
             Spacer(minLength: 0)
             if hasChart { Sparkline(series: series, maxValue: maxValue).frame(height: 34) }
         }
-        .frame(height: 118, alignment: .top)
+        .frame(height: 132, alignment: .top)
         .solidCard(radius: 14, wash: tint.opacity(0.09))
         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(tint.opacity(0.2), lineWidth: 1))
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -263,17 +265,20 @@ struct DashboardPane: View {
         let ssd = stats.reading.ssd ?? 0
         let peak = max((stats.readHistory + stats.writeHistory).max() ?? 1, 1)
         let fan = stats.fans.first
-        return LazyVGrid(columns: [GridItem(.adaptive(minimum: 176, maximum: 330), spacing: 10, alignment: .top)], spacing: 10) {
-            LiveCard(title: "CPU", value: percent(cpu), caption: peakNote(stats.cpuHistory), tint: Theme.cpu, series: [(stats.cpuHistory, Theme.cpu)])
-            LiveCard(title: L("Memoria"), value: percent(ram), caption: L("%@ en uso", formatBytes(stats.ram.app + stats.ram.wired + stats.ram.compressed, memory: true)), tint: Theme.ram, series: [(stats.ramHistory, Theme.ram)])
-            LiveCard(title: "GPU", value: percent(gpu), caption: peakNote(stats.gpuHistory), tint: Theme.gpu, series: [(stats.gpuHistory, Theme.gpu)])
-            LiveCard(title: L("Disco"), value: percent(ssd), caption: L("%@ libres", formatBytes(stats.disk.free)), tint: Theme.disk,
+        // Siempre filas completas: 4 columnas si cabe (8 tarjetas = 2 filas), 2 en una ventana estrecha
+        let cols = Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .top), count: contentWidth >= 760 ? 4 : 2)
+        let die = stats.sensors.filter { $0.name.contains("tdie") }.map(\.value)
+        return LazyVGrid(columns: cols, spacing: 10) {
+            LiveCard(title: "CPU", value: percent(cpu), caption: peakNote(stats.cpuHistory), detail: L("Usuario %@ · Sistema %@", percent(stats.cpuUser), percent(stats.cpuSystem)), tint: Theme.cpu, series: [(stats.cpuHistory, Theme.cpu)])
+            LiveCard(title: L("Memoria"), value: percent(ram), caption: L("%@ en uso", formatBytes(stats.ram.app + stats.ram.wired + stats.ram.compressed, memory: true)), detail: L("Swap %@ · Presión %@", formatBytes(stats.ram.swapUsed, memory: true), stats.ram.pressure >= 4 ? L("Crítica") : stats.ram.pressure >= 2 ? L("Aviso") : L("Normal")), tint: Theme.ram, series: [(stats.ramHistory, Theme.ram)])
+            LiveCard(title: "GPU", value: percent(gpu), caption: peakNote(stats.gpuHistory), detail: L("Render %@ · %@", percent(stats.gpuDetail.renderer), formatBytes(stats.gpuDetail.memory, memory: true)), tint: Theme.gpu, series: [(stats.gpuHistory, Theme.gpu)])
+            LiveCard(title: L("Disco"), value: percent(ssd), caption: L("%@ libres", formatBytes(stats.disk.free)), detail: "↓ \(formatRate(stats.disk.readRate)) · ↑ \(formatRate(stats.disk.writeRate))", tint: Theme.disk,
                      series: [(stats.writeHistory, Theme.temp), (stats.readHistory, Theme.cpu)], maxValue: peak)
-            LiveCard(title: L("Temperatura"), value: degrees(stats.reading.cpuTemp), caption: "CPU \(degrees(stats.reading.coreTemp)) · GPU \(degrees(stats.reading.gpuTemp))", tint: Theme.temp)
-            LiveCard(title: L("Consumo"), value: stats.reading.power.map { String(format: "%.1f W", $0) } ?? "—", caption: L("Promedio %@ W", String(format: "%.1f", stats.powerAvg)), tint: Theme.power,
+            LiveCard(title: L("Temperatura"), value: degrees(stats.reading.cpuTemp), caption: "CPU \(degrees(stats.reading.coreTemp)) · GPU \(degrees(stats.reading.gpuTemp))", detail: L("SSD %@ · Máx. %@", degrees(stats.reading.ssdTemp), degrees(die.max())), tint: Theme.temp)
+            LiveCard(title: L("Consumo"), value: stats.reading.power.map { String(format: "%.1f W", $0) } ?? "—", caption: L("Promedio %@ W", String(format: "%.1f", stats.powerAvg)), detail: L("Pico %@ W", String(format: "%.1f", stats.powerPeak)), tint: Theme.power,
                      series: [(stats.powerHistory, Theme.power)], maxValue: max(stats.powerHistory.max() ?? 10, 10))
-            LiveCard(title: L("Energía hoy"), value: formatEnergy(stats.energyToday), caption: L("≈ %@ kWh al mes", String(format: "%.1f", stats.powerAvg * 24 * 30 / 1000)), tint: Theme.power)
-            LiveCard(title: L("Ventilador"), value: fan.map { "\(Int($0.rpm.rounded()))" } ?? "—", caption: fan.map { $0.manual ? L("RPM · manual") : L("RPM · automático") } ?? L("Sin ventilador"), tint: Theme.cpu)
+            LiveCard(title: L("Energía hoy"), value: formatEnergy(stats.energyToday), caption: L("≈ %@ kWh al mes", String(format: "%.1f", stats.powerAvg * 24 * 30 / 1000)), detail: L("Esta sesión %@", formatEnergy(stats.energySession)), tint: Theme.power)
+            LiveCard(title: L("Ventilador"), value: fan.map { "\(Int($0.rpm.rounded()))" } ?? "—", caption: fan.map { $0.manual ? L("RPM · manual") : L("RPM · automático") } ?? L("Sin ventilador"), detail: fan.map { L("Rango %@–%@", String(Int($0.minRPM)), String(Int($0.maxRPM))) }, tint: Theme.cpu)
         }
     }
 
@@ -368,7 +373,7 @@ struct DashboardPane: View {
                 DetailRow(label: L("Memoria asignada"), value: formatBytes(g.memory, memory: true))
                 if !i.displays.isEmpty { Divider() }
                 ForEach(i.displays) { d in
-                    DetailRow(label: d.name + (d.isMain ? L(" (principal)") : ""), value: "\(d.width)×\(d.height) · \(d.hz) Hz")
+                    DetailRow(label: (d.name.isEmpty ? L("Pantalla") : d.name) + (d.isMain ? L(" (principal)") : ""), value: "\(d.width)×\(d.height) · \(d.hz) Hz")
                 }
             }
         }

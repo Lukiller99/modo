@@ -167,7 +167,7 @@ enum Snapshot {
         // Asistente: pantalla vacía y, si se pide, una prueba real con el comando «claude» (el borrador no se guarda)
         let assistantState = PanelState(); assistantState.section = .asistente
         await assistantState.assistant.detect()
-        assistantState.assistant.request = "un modo para grabar vídeo: deja solo OBS o el navegador y mantén el Mac despierto"
+        assistantState.assistant.request = Lang.isSpanish ? "un modo para grabar vídeo: deja solo OBS o el navegador y mantén el Mac despierto" : "a mode for recording video: keep only OBS and the browser, and keep the Mac awake"
         await shot("14-asistente", PanelView(store: store, stats: stats, state: assistantState).frame(width: 1120, height: 900), wait: 1.5)
         if ProcessInfo.processInfo.environment["MODO_SNAPSHOT_ASSISTANT"] != nil, assistantState.assistant.isReady(.claudeCode) {
             assistantState.assistant.provider = .claudeCode

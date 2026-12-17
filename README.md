@@ -6,7 +6,7 @@ Switch your Mac between **modes** (work, games, study…): close what you don't 
 
 Free and open source. If it's useful and you'd like to buy me a coffee, the link is at the bottom ☕
 
-![Dashboard](docs/screenshots/dashboard.png)
+![Dashboard](docs/screenshots/en/dashboard.png)
 
 > **Language:** the app shows itself in English or Spanish automatically, following your Mac's language (any language other than Spanish gets English). Pull requests for more translations are welcome.
 
@@ -23,12 +23,12 @@ Free and open source. If it's useful and you'd like to buy me a coffee, the link
 
 | | |
 |---|---|
-| ![Widgets](docs/screenshots/widgets.png) | ![Appearance](docs/screenshots/appearance.png) |
-| ![Modes](docs/screenshots/modes.png) | ![Assistant](docs/screenshots/assistant.png) |
+| ![Widgets](docs/screenshots/en/widgets.png) | ![Appearance](docs/screenshots/en/appearance.png) |
+| ![Modes](docs/screenshots/en/modes.png) | ![Assistant](docs/screenshots/en/assistant.png) |
 
 The menu bar with different styles (color, font and size):
 
-![Menu bar styles](docs/screenshots/menubar-styles.png)
+![Menu bar styles](docs/screenshots/en/menubar-styles.png)
 
 ## Install
 
