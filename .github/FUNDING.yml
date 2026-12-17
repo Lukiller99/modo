@@ -1,0 +1,7 @@
+# Quita el «#» de UNA o varias líneas y pon tu usuario real: GitHub muestra el botón «Sponsor» en el repo.
+# Si dejas valores de ejemplo, el botón queda roto; por eso todo está comentado.
+#
+# github: TU_USUARIO_DE_GITHUB        # GitHub Sponsors (requiere alta y verificación)
+# ko_fi: TU_USUARIO                   # https://ko-fi.com/TU_USUARIO
+# buy_me_a_coffee: TU_USUARIO         # https://buymeacoffee.com/TU_USUARIO
+# custom: ["https://www.paypal.me/TU_USUARIO"]

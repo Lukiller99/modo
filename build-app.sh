@@ -1,0 +1,32 @@
+#!/bin/zsh
+# Compila y empaqueta Modo.app (con el motor dentro: Contents/Resources/engine).
+#
+# Firma, por orden:  $SIGN_IDENTITY  →  «Developer ID Application» (para publicar)  →  «Apple Development» (para ti)  →  ad-hoc.
+# Con «Developer ID Application» se usa el runtime reforzado, que Apple exige para notarizar.
+set -e
+cd "${0:A:h}"
+swift build -c release
+APP=Modo.app
+rm -rf "$APP"; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+cp .build/release/Modo "$APP/Contents/MacOS/Modo"
+cp scripts/Info-Modo.plist "$APP/Contents/Info.plist"
+cp scripts/Modo.icns "$APP/Contents/Resources/Modo.icns"   # regenerar: swift scripts/make-icon.swift <dir> && iconutil -c icns <dir>/Modo.iconset -o scripts/Modo.icns
+cp -R engine "$APP/Contents/Resources/engine"
+chmod +x "$APP/Contents/Resources/engine/modo"
+
+IDENTITIES=$(security find-identity -v -p codesigning 2>/dev/null || true)
+IDENTITY="${SIGN_IDENTITY:-}"
+[[ -n "$IDENTITY" ]] || IDENTITY=$(print -r -- "$IDENTITIES" | awk -F'"' '/Developer ID Application/ {print $2; exit}')
+[[ -n "$IDENTITY" ]] || IDENTITY=$(print -r -- "$IDENTITIES" | awk -F'"' '/Apple Development/ {print $2; exit}')
+
+if [[ "$IDENTITY" == Developer\ ID\ Application* ]]; then
+  codesign --force --options runtime --timestamp --entitlements scripts/Modo.entitlements --sign "$IDENTITY" "$APP"
+  echo "Firmado para publicar con: $IDENTITY"
+elif [[ -n "$IDENTITY" ]]; then
+  codesign --force --entitlements scripts/Modo.entitlements --sign "$IDENTITY" "$APP"
+  echo "Firmado para uso personal con: $IDENTITY (no sirve para repartir: macOS avisará a quien la descargue)"
+else
+  codesign --force --sign - "$APP"
+  echo "Firmado ad-hoc (sin certificado: macOS volverá a pedir permisos en cada compilación)"
+fi
+echo "✔ $PWD/$APP"

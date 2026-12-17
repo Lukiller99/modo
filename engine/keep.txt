@@ -1,0 +1,5 @@
+# Apps que modo NO cierra (además de Finder y Claude, que siempre se conservan).
+# Una por línea, con el nombre que ves en el Dock. Ejemplos (quita el # para activarlas):
+# Warp
+# Visual Studio Code
+# Microsoft Edge

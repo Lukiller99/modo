@@ -1,0 +1,11 @@
+.build/
+Modo.app/
+*.dmg
+.DS_Store
+# estado del usuario si se ejecuta el motor en desarrollo
+engine/.current
+engine/.restore
+engine/.services
+engine/.ollama.pid
+engine/profiles/custom/
+engine/keep.txt.bak

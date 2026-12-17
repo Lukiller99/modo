@@ -1,0 +1,145 @@
+import AppKit
+import SwiftUI
+
+/// Solo para desarrollo: con MODO_SNAPSHOT=<carpeta> la app dibuja sus pantallas en PNG y se cierra.
+/// (No se usa en el día a día.)
+@MainActor
+enum Snapshot {
+    static func run(store: ModoStore, stats: StatsStore, dir: String) async {
+        try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        NSApp.appearance = NSAppearance(named: .aqua)
+
+        func shot<V: View>(_ name: String, _ view: V, wait: Double = 0.7) async {
+            let host = NSHostingView(rootView: view.tint(Theme.accent))
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 600), styleMask: [.borderless], backing: .buffered, defer: false)
+            window.contentView = host
+            window.backgroundColor = .windowBackgroundColor
+            window.appearance = NSAppearance(named: .aqua)
+            window.setFrameOrigin(NSPoint(x: -4000, y: 0))
+            window.orderFrontRegardless()
+            try? await Task.sleep(for: .seconds(wait))
+            host.layoutSubtreeIfNeeded()
+            let size = host.fittingSize
+            window.setContentSize(size)
+            host.frame = NSRect(origin: .zero, size: size)
+            host.layoutSubtreeIfNeeded()
+            if let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
+                host.cacheDisplay(in: host.bounds, to: rep)
+                if let png = rep.representation(using: .png, properties: [:]) { try? png.write(to: URL(fileURLWithPath: "\(dir)/\(name).png")) }
+            }
+            window.orderOut(nil)
+        }
+
+        await store.load()
+        stats.refresh()
+        PermissionsModel.shared.refresh()
+        try? await Task.sleep(for: .seconds(1))
+        let strip = HStack(spacing: 0) {
+            ForEach(WidgetKind.allCases.filter { $0 != .modes }) { kind in
+                if let img = widgetMenuBarImage(kind, reading: stats.reading, compact: false, padding: 8) {
+                    Image(nsImage: img).renderingMode(.template).foregroundStyle(.white).overlay(Rectangle().stroke(Color.red.opacity(0.5), lineWidth: 0.5))
+                }
+            }
+        }.padding(10).background(Color(white: 0.12))
+        let r = ImageRenderer(content: strip); r.scale = 4
+        if let tiff = r.nsImage?.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff), let png = rep.representation(using: .png, properties: [:]) {
+            try? png.write(to: URL(fileURLWithPath: "\(dir)/0-barra.png"))
+        }
+        for _ in 0..<5 { stats.refresh(); try? await Task.sleep(for: .milliseconds(800)) }   // historial y procesos de ejemplo
+        PopoverTracker.shared.set(.cpu, open: true); PopoverTracker.shared.set(.ram, open: true)
+
+        await shot("1-modos", WidgetPopoverView(kind: .modes, store: store, stats: stats))
+        await shot("2-cpu", WidgetPopoverView(kind: .cpu, store: store, stats: stats), wait: 2.5)
+        await shot("3-ram", WidgetPopoverView(kind: .ram, store: store, stats: stats), wait: 2.5)
+        await shot("4-gpu", WidgetPopoverView(kind: .gpu, store: store, stats: stats))
+        await shot("5-disco", WidgetPopoverView(kind: .disk, store: store, stats: stats), wait: 40)
+        await shot("13-consumo", WidgetPopoverView(kind: .power, store: store, stats: stats), wait: 2.5)
+        await shot("6-temp", WidgetPopoverView(kind: .temp, store: store, stats: stats))
+        await store.startCleanAudit()
+        await shot("7-disco-limpiar", WidgetPopoverView(kind: .disk, store: store, stats: stats))
+        store.closeClean()
+        await shot("12-dashboard", PanelView(store: store, stats: stats, state: { let s = PanelState(); s.section = .dashboard; return s }()).frame(width: 880, height: 1500))
+        await shot("12b-dashboard-top", PanelView(store: store, stats: stats, state: { let s = PanelState(); s.section = .dashboard; return s }()).frame(width: 880, height: 440))
+        await shot("8-panel-widgets", PanelView(store: store, stats: stats, state: { let s = PanelState(); s.section = .widgets; return s }()).frame(width: 880, height: 640))
+        await shot("9-panel-modos", PanelView(store: store, stats: stats, state: { let s = PanelState(); s.section = .modos; return s }()).frame(width: 880, height: 640))
+        // Generador de modos: guarda uno de prueba con las opciones nuevas (la prueba lo borra después)
+        if ProcessInfo.processInfo.environment["MODO_SNAPSHOT_RENDER"] != nil {
+            var d = ModoStore.Draft(); d.id = "zzprueba"; d.desc = "prueba"; d.muteSound = true
+            d.runOnStart = "echo entra > /tmp/modo-zz-start.txt"; d.runOnLeave = "echo sale > /tmp/modo-zz-leave.txt"
+            store.draft = d
+            await store.saveDraft()
+            if let p = store.profiles.first(where: { $0.id == "zzprueba" }) { await store.editProfile(p); print("leido:", store.draft?.muteSound ?? false, store.draft?.runOnStart ?? "-", "|", store.draft?.runOnLeave ?? "-") }
+            if let draft = store.draft { await shot("22-editor-avanzado", PanelView(store: store, stats: stats, state: { let s = PanelState(); s.section = .modos; return s }()).frame(width: 880, height: 900), wait: 1.2); _ = draft }
+        }
+        // Borrar un modo de fábrica y recuperarlo (reversible: al final queda todo como estaba)
+        if ProcessInfo.processInfo.environment["MODO_SNAPSHOT_DELETE"] != nil { await store.load() }
+        if ProcessInfo.processInfo.environment["MODO_SNAPSHOT_DELETE"] != nil, let normal = store.profiles.first(where: { $0.id == "normal" }) {
+            print("antes:", store.profiles.map(\.id), "ocultos:", store.hasHiddenDefaults)
+            await store.editProfile(normal)
+            await store.deleteMode()
+            print("tras borrar:", store.profiles.map(\.id), "ocultos:", store.hasHiddenDefaults)
+            await shot("21-modos-sin-normal", PanelView(store: store, stats: stats, state: { let s = PanelState(); s.section = .modos; return s }()).frame(width: 880, height: 640), wait: 1.2)
+            await store.recoverFactoryModes()
+            print("tras recuperar:", store.profiles.map(\.id), "ocultos:", store.hasHiddenDefaults)
+        }
+        // Cerrar procesos: clasificación de los reales y una prueba con un proceso propio (solo se cierra ese PID)
+        if ProcessInfo.processInfo.environment["MODO_SNAPSHOT_KILL"] != nil {
+            let rows = await stats.topProcessesByMemory()
+            for row in rows { let t = ProcessKiller.resolve(row); print("proceso:", row.name, "→", t.canClose ? t.label : "BLOQUEADO (\(t.blockedReason ?? ""))") }
+            let testPID = pid_t(ProcessInfo.processInfo.environment["MODO_SNAPSHOT_KILL"] ?? "") ?? 0
+            if testPID > 0 {
+                let mine = ProcessRow(name: "modo-prueba", value: 0, pids: [testPID], uid: getuid())
+                let t = ProcessKiller.resolve(mine)
+                print("prueba:", t.canClose ? t.label : "BLOQUEADO (\(t.blockedReason ?? ""))", "| vivo antes:", ProcessKiller.isAlive(t))
+                ProcessKiller.close(t, force: false)
+                try? await Task.sleep(for: .seconds(1))
+                print("vivo después de Cerrar:", ProcessKiller.isAlive(t))
+            }
+            let sel = rows.first { ProcessKiller.resolve($0).canClose }?.name
+            await shot("19-procesos", VStack(alignment: .leading) {
+                ProcessBars(rows: rows, tint: Theme.ram, format: { formatBytes($0, memory: true) }, preselect: sel)
+            }.padding(16).frame(width: 340, height: 520, alignment: .top).background(Color(nsColor: .windowBackgroundColor)), wait: 1.5)
+            let blockedName = rows.first { !ProcessKiller.resolve($0).canClose }?.name
+            await shot("20-procesos-bloqueado", VStack(alignment: .leading) {
+                ProcessBars(rows: rows, tint: Theme.ram, format: { formatBytes($0, memory: true) }, preselect: blockedName)
+            }.padding(16).frame(width: 340, height: 520, alignment: .top).background(Color(nsColor: .windowBackgroundColor)), wait: 1.5)
+        }
+        // Asistente: pantalla vacía y, si se pide, una prueba real con el comando «claude» (el borrador no se guarda)
+        let assistantState = PanelState(); assistantState.section = .asistente
+        await assistantState.assistant.detect()
+        assistantState.assistant.request = "un modo para grabar vídeo: deja solo OBS o el navegador y mantén el Mac despierto"
+        await shot("14-asistente", PanelView(store: store, stats: stats, state: assistantState).frame(width: 880, height: 900), wait: 1.5)
+        if ProcessInfo.processInfo.environment["MODO_SNAPSHOT_ASSISTANT"] != nil, assistantState.assistant.isReady(.claudeCode) {
+            assistantState.assistant.provider = .claudeCode
+            await store.loadServices()
+            assistantState.assistant.propose(store: store) { assistantState.section = .modos }
+            for _ in 0..<90 where assistantState.assistant.phase == .working || (store.draft == nil && assistantState.assistant.phase == .idle) { try? await Task.sleep(for: .seconds(1)) }
+            print("asistente:", assistantState.assistant.phase, store.draft?.id ?? "sin borrador", store.draft?.keep ?? "", "|", store.draft?.note ?? "")
+            assistantState.section = .modos
+            await shot("15-asistente-borrador", PanelView(store: store, stats: stats, state: assistantState).frame(width: 880, height: 900), wait: 1.5)
+            store.cancelEditing()
+            // Editar un modo que ya existe y pedir sugerencias (también real; no se guarda)
+            assistantState.section = .asistente
+            assistantState.assistant.target = "codemode"
+            assistantState.assistant.request = ""
+            await shot("16-asistente-editar", PanelView(store: store, stats: stats, state: assistantState).frame(width: 880, height: 900), wait: 1.5)
+            assistantState.assistant.propose(store: store, suggest: true) { assistantState.section = .modos }
+            for _ in 0..<90 where assistantState.assistant.phase == .working || (store.draft == nil && assistantState.assistant.phase == .idle) { try? await Task.sleep(for: .seconds(1)) }
+            print("edicion:", assistantState.assistant.phase, store.draft?.id ?? "sin borrador", "| keep:", store.draft?.keep ?? "", "| open:", store.draft?.open ?? "", "|", store.draft?.note ?? "")
+            assistantState.section = .modos
+            await shot("17-asistente-sugerencias", PanelView(store: store, stats: stats, state: assistantState).frame(width: 880, height: 900), wait: 1.5)
+            store.cancelEditing()
+            // Ideas de modos nuevos (real)
+            assistantState.section = .asistente
+            assistantState.assistant.target = nil
+            assistantState.assistant.request = ""
+            assistantState.assistant.suggestIdeas(store: store)
+            for _ in 0..<90 where assistantState.assistant.ideasLoading || assistantState.assistant.ideas.isEmpty && assistantState.assistant.phase == .idle { try? await Task.sleep(for: .seconds(1)) }
+            print("ideas:", assistantState.assistant.phase, assistantState.assistant.ideas.map(\.title))
+            await shot("18-asistente-ideas", PanelView(store: store, stats: stats, state: assistantState).frame(width: 880, height: 900), wait: 1.5)
+        }
+        await shot("10-panel-apariencia", PanelView(store: store, stats: stats, state: { let s = PanelState(); s.section = .apariencia; return s }()).frame(width: 880, height: 640))
+        await shot("11-panel-permisos", PanelView(store: store, stats: stats, state: { let s = PanelState(); s.section = .permisos; return s }()).frame(width: 880, height: 700))
+        NSApp.terminate(nil)
+    }
+}

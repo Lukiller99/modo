@@ -1,0 +1,775 @@
+import AppKit
+import ModoKit
+import Observation
+import SwiftUI
+
+// MARK: - Ventana del Panel de control
+
+enum PanelSection: String, CaseIterable, Identifiable {
+    case dashboard, widgets, modos, asistente, apariencia, permisos, general
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .dashboard: "Dashboard"
+        case .widgets: "Widgets"
+        case .modos: "Modos"
+        case .asistente: "Asistente"
+        case .apariencia: "Apariencia"
+        case .permisos: "Permisos"
+        case .general: "General"
+        }
+    }
+    var icon: String {
+        switch self {
+        case .dashboard: "gauge.with.dots.needle.67percent"
+        case .widgets: "square.grid.2x2.fill"
+        case .modos: "square.stack.3d.up.fill"
+        case .asistente: "sparkles"
+        case .apariencia: "paintpalette.fill"
+        case .permisos: "lock.shield.fill"
+        case .general: "gearshape.fill"
+        }
+    }
+}
+
+@MainActor
+@Observable
+final class PanelState {
+    var section: PanelSection = .dashboard
+    let assistant = AssistantStore()
+}
+
+/// Si la ventana del panel está a la vista (para leer datos pesados solo mientras se miran)
+@MainActor
+@Observable
+final class PanelVisibility {
+    static let shared = PanelVisibility()
+    var windowOpen = false
+}
+
+/// Abre (y recuerda) la ventana del Panel de control. Mientras está abierta, Modo aparece también en el Dock y en Cmd-Tab.
+@MainActor
+final class PanelController: NSObject, NSWindowDelegate {
+    static let shared = PanelController()
+    let state = PanelState()
+    var onShow: (() -> Void)?
+    private var window: NSWindow?
+    private var store: ModoStore?
+    private var stats: StatsStore?
+
+    func configure(store: ModoStore, stats: StatsStore) { self.store = store; self.stats = stats }
+
+    func show(_ section: PanelSection? = nil) {
+        guard let store, let stats else { return }
+        if let section { state.section = section }
+        onShow?()
+        if window == nil {
+            let host = NSHostingController(rootView: PanelView(store: store, stats: stats, state: state))
+            let w = NSWindow(contentViewController: host)
+            w.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
+            w.title = "Modo"
+            w.titlebarAppearsTransparent = true
+            w.titleVisibility = .hidden
+            w.setContentSize(NSSize(width: 880, height: 640))
+            w.minSize = NSSize(width: 780, height: 560)
+            w.isReleasedWhenClosed = false
+            w.delegate = self
+            w.center()
+            window = w
+        }
+        NSApp.setActivationPolicy(.regular)
+        PanelVisibility.shared.windowOpen = true
+        window?.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        PanelVisibility.shared.windowOpen = false
+        NSApp.setActivationPolicy(.accessory)
+    }
+}
+
+// MARK: - Contenido
+
+struct PanelView: View {
+    let store: ModoStore
+    let stats: StatsStore
+    let state: PanelState
+    private let settings = AppSettings.shared
+
+    var body: some View {
+        HStack(spacing: 0) {
+            sidebar
+            Divider()
+            detail
+        }
+        .frame(minWidth: 780, minHeight: 560)
+        .tint(Theme.accent)
+        .id(settings.accent)        // al cambiar el color, se redibuja todo
+    }
+
+    private var sidebar: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 10) {
+                ModoLogo(size: 30)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Modo").font(.headline)
+                    Text("Panel de control").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            .padding(.horizontal, 8).padding(.bottom, 14)
+            ForEach(PanelSection.allCases) { section in
+                let selected = state.section == section
+                Button { state.section = section } label: {
+                    Label { Text(section.title).font(.callout.weight(selected ? .semibold : .regular)) } icon: {
+                        Image(systemName: section.icon).font(.system(size: 13)).frame(width: 18)
+                    }
+                    .foregroundStyle(selected ? Theme.accent : Color.primary)
+                    .padding(.horizontal, 10).padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(selected ? Theme.accent.opacity(0.14) : Color.clear))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+            Spacer()
+            Text("Modo 0.1").font(.caption).foregroundStyle(.tertiary).padding(.horizontal, 8)
+        }
+        .padding(.top, 38).padding(.horizontal, 12).padding(.bottom, 14)
+        .frame(width: 210)
+        .background(Color.primary.opacity(0.035))
+    }
+
+    @ViewBuilder
+    private var detail: some View {
+        switch state.section {
+        case .dashboard:  DashboardPane(stats: stats)
+        case .modos:      ModesPane(store: store)
+        case .asistente:  AssistantPane(store: store, assistant: state.assistant) { state.section = .modos }
+        case .widgets:    WidgetsPane(stats: stats)
+        case .apariencia: AppearancePane()
+        case .permisos:   PermissionsPane(store: store)
+        case .general:    GeneralPane(store: store)
+        }
+    }
+}
+
+// MARK: - Piezas comunes del panel
+
+private struct PaneHeader: View {
+    let title: String
+    let subtitle: String
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title).font(.system(size: 24, weight: .bold))
+            Text(subtitle).font(.callout).foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// Un panel con desplazamiento y ancho cómodo de lectura
+private struct PaneScroll<Content: View>: View {
+    let title: String
+    let subtitle: String
+    @ViewBuilder let content: Content
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                PaneHeader(title: title, subtitle: subtitle)
+                content
+            }
+            .frame(maxWidth: 600, alignment: .leading)
+            .padding(.top, 38).padding([.horizontal, .bottom], 28)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+private struct SettingRow<Control: View>: View {
+    let title: String
+    var detail: String?
+    @ViewBuilder let control: Control
+    var body: some View {
+        HStack(alignment: .center, spacing: 14) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.callout.weight(.medium))
+                if let detail { Text(detail).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+            }
+            Spacer(minLength: 10)
+            control
+        }
+    }
+}
+
+// MARK: - Asistente
+
+private struct AssistantPane: View {
+    let store: ModoStore
+    @Bindable var assistant: AssistantStore
+    let showDraft: () -> Void
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                PaneHeader(title: "Asistente", subtitle: "Cuéntale qué quieres y te prepara un modo. Tú lo revisas antes de guardarlo.")
+                requestCard
+                VStack(alignment: .leading, spacing: 8) {
+                    SectionLabel("Con qué piensa")
+                    VStack(spacing: 8) { ForEach(AssistantProvider.allCases) { providerRow($0) } }
+                }
+                if assistant.provider.leavesMac {
+                    Text("Se envía tu petición y la lista de apps instaladas a \(assistant.provider.title.components(separatedBy: " (").first ?? ""). Nada más.")
+                        .font(.caption).foregroundStyle(.secondary)
+                } else {
+                    Text("Todo se queda en tu Mac.").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            .padding(.top, 38).padding([.horizontal, .bottom], 28)
+            .frame(maxWidth: 620, alignment: .leading)
+        }
+        .task { await assistant.detect(); await store.loadServices() }
+    }
+
+    private var requestCard: some View {
+        let editing = assistant.target != nil
+        let empty = assistant.request.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let blocked = !assistant.isReady(assistant.provider) || assistant.phase == .working
+        return VStack(alignment: .leading, spacing: 12) {
+            // ¿Modo nuevo o uno que ya existe?
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 6) {
+                    targetButton("Modo nuevo", symbol: "plus", selected: !editing) { assistant.target = nil }
+                    targetButton("Editar uno", symbol: "slider.horizontal.3", selected: editing) { assistant.target = assistant.target ?? store.profiles.first?.id }
+                }
+                if editing {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 6) {
+                            ForEach(store.profiles) { p in
+                                Button { assistant.target = p.id } label: {
+                                    Text(ModeStyle.pretty(p.id)).font(.callout.weight(assistant.target == p.id ? .semibold : .regular))
+                                        .padding(.horizontal, 10).padding(.vertical, 5)
+                                        .background(Capsule().fill(assistant.target == p.id ? Theme.accent.opacity(0.18) : Color.primary.opacity(0.07)))
+                                        .foregroundStyle(assistant.target == p.id ? Theme.accent : Color.primary)
+                                }.buttonStyle(.plain)
+                            }
+                        }
+                    }
+                }
+            }
+            TextField(editing ? "Qué quieres cambiar. Ej.: añade Spotify y no cierres el navegador" : "Ej.: un modo para grabar vídeo: cierra lo que no uso y deja solo OBS y el navegador",
+                      text: $assistant.request, axis: .vertical)
+                .textFieldStyle(.plain).font(.callout).lineLimit(3...6)
+                .padding(10).background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.primary.opacity(0.07)))
+            if !editing, !assistant.ideas.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Ideas").font(.caption).foregroundStyle(.secondary)
+                    ForEach(assistant.ideas) { idea in
+                        Button { assistant.request = idea.prompt } label: {
+                            HStack(spacing: 8) {
+                                Image(systemName: "lightbulb").foregroundStyle(Theme.accent).font(.system(size: 12))
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(idea.title).font(.callout.weight(.semibold))
+                                    Text(idea.prompt).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                                }
+                                Spacer(minLength: 0)
+                            }
+                            .padding(8).frame(maxWidth: .infinity, alignment: .leading)
+                            .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.primary.opacity(0.05)))
+                            .contentShape(Rectangle())
+                        }.buttonStyle(.plain)
+                    }
+                }
+            }
+            HStack(spacing: 10) {
+                switch assistant.phase {
+                case .working: ProgressView().controlSize(.small); Text(editing ? "Preparando los cambios…" : "Preparando el borrador…").font(.callout).foregroundStyle(.secondary)
+                case .failed(let message): Label(message, systemImage: "exclamationmark.triangle.fill").font(.caption).foregroundStyle(Theme.bad).fixedSize(horizontal: false, vertical: true)
+                case .idle: if let why = assistant.missing(assistant.provider) { Text(why).font(.caption).foregroundStyle(.secondary) }
+                }
+                Spacer(minLength: 8)
+                if editing {
+                    Button { assistant.propose(store: store, suggest: true, onDraft: showDraft) } label: { Label("Sugerir mejoras", systemImage: "lightbulb") }
+                        .buttonStyle(SoftButtonStyle(fill: true)).disabled(blocked)
+                    Button { assistant.propose(store: store, onDraft: showDraft) } label: { Label("Hacer el cambio", systemImage: "wand.and.stars") }
+                        .buttonStyle(PrimaryButtonStyle()).disabled(empty || blocked)
+                } else {
+                    Button { assistant.suggestIdeas(store: store) } label: {
+                        if assistant.ideasLoading { ProgressView().controlSize(.small) } else { Label("Ideas", systemImage: "lightbulb") }
+                    }
+                    .buttonStyle(SoftButtonStyle(fill: true)).disabled(blocked || assistant.ideasLoading)
+                    Button { assistant.propose(store: store, onDraft: showDraft) } label: { Label("Crear borrador", systemImage: "wand.and.stars") }
+                        .buttonStyle(PrimaryButtonStyle()).disabled(empty || blocked)
+                }
+            }
+        }
+        .card()
+    }
+
+    private func targetButton(_ title: String, symbol: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: symbol).font(.callout.weight(selected ? .semibold : .regular))
+                .frame(maxWidth: .infinity).padding(.vertical, 7)
+                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(selected ? Theme.accent.opacity(0.16) : Color.primary.opacity(0.06)))
+                .foregroundStyle(selected ? Theme.accent : Color.primary)
+        }.buttonStyle(.plain)
+    }
+
+    private func providerRow(_ p: AssistantProvider) -> some View {
+        let selected = assistant.provider == p
+        let ready = assistant.isReady(p)
+        return VStack(alignment: .leading, spacing: 10) {
+            Button { assistant.provider = p } label: {
+                HStack(spacing: 10) {
+                    IconBadge(symbol: p.symbol, tint: selected ? Theme.accent : Color.secondary, size: 30)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(p.title).font(.callout.weight(.semibold))
+                        Text(p.how).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 6)
+                    if assistant.detected { Chip(text: ready ? "Listo" : "Sin conectar", tint: ready ? Theme.good : Color.secondary) }
+                    Image(systemName: selected ? "checkmark.circle.fill" : "circle").foregroundStyle(selected ? Theme.accent : Color.secondary.opacity(0.5))
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            if selected { settings(p) }
+        }
+        .solidCard(radius: 12, wash: selected ? Theme.accent.opacity(0.08) : .clear)
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(selected ? Theme.accent.opacity(0.5) : Color.clear, lineWidth: 1.2))
+    }
+
+    @ViewBuilder
+    private func settings(_ p: AssistantProvider) -> some View {
+        if p.needsKey {
+            VStack(alignment: .leading, spacing: 8) {
+                if assistant.keySaved.contains(p) {
+                    HStack { Label("Clave guardada en el Llavero de macOS", systemImage: "lock.fill").font(.caption).foregroundStyle(.secondary); Spacer()
+                        Button("Quitar") { assistant.removeKey(p) }.buttonStyle(SoftButtonStyle(tint: Theme.bad)) }
+                } else {
+                    HStack(spacing: 6) {
+                        SecureField("Pega tu clave de API", text: Binding(get: { assistant.keyDraft[p] ?? "" }, set: { assistant.keyDraft[p] = $0 }))
+                            .textFieldStyle(.plain).font(.callout).padding(.horizontal, 10).padding(.vertical, 7)
+                            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.primary.opacity(0.07)))
+                        Button("Guardar") { assistant.saveKey(p) }.buttonStyle(PrimaryButtonStyle()).disabled((assistant.keyDraft[p] ?? "").isEmpty)
+                    }
+                }
+                HStack(spacing: 8) {
+                    Text("Modelo").font(.caption).foregroundStyle(.secondary)
+                    TextField(p.defaultModel, text: Binding(get: { assistant.models[p] ?? "" }, set: { assistant.models[p] = $0 }))
+                        .textFieldStyle(.plain).font(.callout).padding(.horizontal, 10).padding(.vertical, 6)
+                        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.primary.opacity(0.07)))
+                }
+            }
+        } else if p == .ollama, !assistant.localModels.isEmpty {
+            HStack(spacing: 8) {
+                Text("Modelo").font(.caption).foregroundStyle(.secondary)
+                Picker("", selection: Binding(get: { assistant.models[p] ?? "" }, set: { assistant.models[p] = $0 })) {
+                    ForEach(assistant.localModels, id: \.self) { Text($0).tag($0) }
+                }.labelsHidden().fixedSize()
+                Spacer()
+            }
+        } else if let why = assistant.missing(p) {
+            Text(why).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+// MARK: - Modos
+
+private struct ModesPane: View {
+    let store: ModoStore
+
+    private var selectedID: String? { store.draft?.defaultID ?? store.draft?.originalID }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            PaneHeader(title: "Modos", subtitle: "Crea, edita y ordena lo que hace cada modo.")
+            HStack(alignment: .top, spacing: 20) {
+                list.frame(width: 230)
+                Group {
+                    if store.draft != nil {
+                        ProfileEditor(store: store)
+                    } else {
+                        VStack(spacing: 10) {
+                            Image(systemName: "slider.horizontal.3").font(.system(size: 30)).foregroundStyle(.tertiary)
+                            Text("Elige un modo para editarlo").font(.callout).foregroundStyle(.secondary)
+                            Text("o crea uno nuevo con el botón de la izquierda.").font(.caption).foregroundStyle(.tertiary)
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(RoundedRectangle(cornerRadius: Theme.corner, style: .continuous).strokeBorder(Color.primary.opacity(0.08), style: StrokeStyle(lineWidth: 1, dash: [5, 4])))
+                    }
+                }
+                .frame(maxWidth: .infinity)
+            }
+        }
+        .padding(.top, 38).padding([.horizontal, .bottom], 28)
+        .task { await store.loadServices() }
+    }
+
+    private var list: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ScrollView {
+                VStack(spacing: 6) { ForEach(store.profiles) { row($0) } }
+            }
+            Button { store.newProfile() } label: { Label("Nuevo modo", systemImage: "plus") }
+                .buttonStyle(PrimaryButtonStyle())
+            if store.hasHiddenDefaults {
+                Button { Task { await store.recoverFactoryModes() } } label: { Label("Recuperar los de fábrica", systemImage: "arrow.uturn.backward") }
+                    .buttonStyle(SoftButtonStyle(fill: true))
+            }
+            Button { store.revealFolder() } label: { Label("Mostrar la carpeta", systemImage: "folder") }
+                .buttonStyle(SoftButtonStyle(fill: true))
+        }
+    }
+
+    private func row(_ profile: ModoStore.Profile) -> some View {
+        let style = ModeStyle.of(profile.id)
+        let selected = selectedID == profile.id
+        return Button { Task { await store.editProfile(profile) } } label: {
+            HStack(spacing: 10) {
+                IconBadge(symbol: style.icon, tint: style.tint, size: 30)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(ModeStyle.pretty(profile.id)).font(.callout.weight(.semibold))
+                    Text(store.current == profile.id ? "Activo" : "Inactivo")
+                        .font(.caption2).foregroundStyle(store.current == profile.id ? Theme.good : Color.secondary)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(8).frame(maxWidth: .infinity, alignment: .leading)
+            .solidCard(radius: 10, wash: selected ? Theme.accent.opacity(0.13) : .clear)
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(selected ? Theme.accent.opacity(0.6) : Color.clear, lineWidth: 1.4))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .contextMenu {
+            if !profile.custom || profile.modifiesDefault { Button("Duplicar como modo nuevo", systemImage: "plus.square.on.square") { Task { await store.editProfile(profile, duplicate: true) } } }
+            Button("Editar como texto", systemImage: "doc.text") { store.edit(profile.id) }
+        }
+    }
+}
+
+// MARK: - Widgets
+
+private struct WidgetsPane: View {
+    let stats: StatsStore
+    private let settings = AppSettings.shared
+
+    private func tint(_ kind: WidgetKind) -> Color {
+        switch kind {
+        case .temp: Theme.temp
+        case .gpu: Theme.gpu
+        case .cpu: Theme.cpu
+        case .ram: Theme.ram
+        case .disk: Theme.disk
+        case .power: Theme.power
+        case .modes: Theme.accent
+        }
+    }
+
+    var body: some View {
+        PaneScroll(title: "Widgets", subtitle: "Cada widget es un ícono de la barra de menú con su propio panel. Actívalos, quítalos o cámbialos de lugar.") {
+            VStack(alignment: .leading, spacing: 8) {
+                SectionLabel("Vista previa de la barra")
+                ZStack {
+                    RoundedRectangle(cornerRadius: Theme.corner, style: .continuous).fill(Color(white: 0.13))
+                    if stats.active.isEmpty {
+                        Text("Ningún widget activo").font(.callout).foregroundStyle(.white.opacity(0.5))
+                    } else {
+                        HStack(spacing: 0) {
+                            ForEach(stats.active) { kind in
+                                if kind == .modes {
+                                    ZigzagShape().stroke(.white, style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round)).frame(width: 14, height: 16).padding(.horizontal, 8)
+                                } else {
+                                    WidgetBarView(kind: kind, reading: stats.reading, compact: settings.statsStyle == .compacto, padding: settings.statsSpacing.padding).colorInvert()
+                                }
+                            }
+                        }
+                    }
+                }
+                .frame(height: 56)
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                SectionLabel("Widgets · de izquierda a derecha")
+                VStack(spacing: 0) {
+                    ForEach(Array(stats.order.enumerated()), id: \.element) { index, kind in
+                        if index > 0 { Divider().padding(.leading, 56) }
+                        row(kind, index: index)
+                    }
+                }.card(padding: 6)
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                SectionLabel("Estilo de los números")
+                VStack(alignment: .leading, spacing: 14) {
+                    SettingRow(title: "Diseño", detail: "Apilado: nombre arriba y valor abajo. Compacto: una sola línea.") {
+                        Picker("", selection: Binding(get: { settings.statsStyle }, set: { settings.setStatsStyle($0) })) {
+                            ForEach(StatsStyle.allCases) { Text($0.title).tag($0) }
+                        }.labelsHidden().pickerStyle(.segmented).frame(width: 190)
+                    }
+                    Divider()
+                    SettingRow(title: "Espacio entre widgets", detail: "Más amplio se ve menos apretado en la barra.") {
+                        Picker("", selection: Binding(get: { settings.statsSpacing }, set: { settings.setStatsSpacing($0) })) {
+                            ForEach(StatsSpacing.allCases) { Text($0.title).tag($0) }
+                        }.labelsHidden().pickerStyle(.segmented).frame(width: 190)
+                    }
+                    Divider()
+                    SettingRow(title: "Actualizar cada", detail: "Más seguido gasta un poco más de batería.") {
+                        Picker("", selection: Binding(get: { settings.statsInterval }, set: { settings.setStatsInterval($0) })) {
+                            ForEach([1.0, 2.0, 5.0, 10.0], id: \.self) { Text("\(Int($0)) s").tag($0) }
+                        }.labelsHidden().pickerStyle(.segmented).frame(width: 190)
+                    }
+                }.card()
+            }
+        }
+    }
+
+    private func row(_ kind: WidgetKind, index: Int) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 12) {
+                Group { if kind == .modes { ModoLogo(size: 34) } else { IconBadge(symbol: kind.icon, tint: tint(kind), size: 34) } }
+                    .opacity(stats.isEnabled(kind) ? 1 : 0.4)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(kind.title).font(.callout.weight(.semibold))
+                    Text(kind.summary).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 8)
+                Button { stats.move(kind, by: -1) } label: { Image(systemName: "chevron.up") }
+                    .buttonStyle(.plain).foregroundStyle(.secondary).disabled(index == 0).help("Mover a la izquierda")
+                Button { stats.move(kind, by: 1) } label: { Image(systemName: "chevron.down") }
+                    .buttonStyle(.plain).foregroundStyle(.secondary).disabled(index == stats.order.count - 1).help("Mover a la derecha")
+                Toggle("", isOn: Binding(get: { stats.isEnabled(kind) }, set: { stats.setEnabled(kind, $0) })).labelsHidden().toggleStyle(.switch)
+            }
+            if kind == .modes && stats.isEnabled(.modes) {
+                Toggle(isOn: Binding(get: { settings.showModeName }, set: { settings.setShowModeName($0) })) {
+                    Text("Mostrar el nombre del modo activo junto al rayo").font(.caption)
+                }.toggleStyle(.checkbox).padding(.leading, 46)
+            }
+        }
+        .padding(.horizontal, 8).padding(.vertical, 8)
+    }
+}
+
+// MARK: - Apariencia
+
+private struct AppearancePane: View {
+    private let settings = AppSettings.shared
+
+    var body: some View {
+        PaneScroll(title: "Apariencia", subtitle: "Cómo se ve Modo: tema y color de acento.") {
+            VStack(alignment: .leading, spacing: 8) {
+                SectionLabel("Tema")
+                SettingRow(title: "Claro u oscuro", detail: "Automático sigue el modo de tu Mac.") {
+                    Picker("", selection: Binding(get: { settings.appearance }, set: { settings.setAppearance($0) })) {
+                        ForEach(AppearanceChoice.allCases) { Text($0.title).tag($0) }
+                    }.labelsHidden().pickerStyle(.segmented).frame(width: 240)
+                }.card()
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                SectionLabel("Color de acento")
+                HStack(spacing: 16) {
+                    ForEach(AccentChoice.allCases) { choice in
+                        let selected = settings.accent == choice
+                        Button { settings.setAccent(choice) } label: {
+                            VStack(spacing: 6) {
+                                Circle()
+                                    .fill(LinearGradient(colors: [choice.deep, choice.color], startPoint: .topLeading, endPoint: .bottomTrailing))
+                                    .frame(width: 34, height: 34)
+                                    .overlay(Image(systemName: "checkmark").font(.system(size: 13, weight: .bold)).foregroundStyle(.white).opacity(selected ? 1 : 0))
+                                    .overlay(Circle().strokeBorder(choice.color.opacity(selected ? 0.9 : 0), lineWidth: 2).padding(-4))
+                                Text(choice.title).font(.caption).foregroundStyle(selected ? Color.primary : Color.secondary)
+                            }
+                        }.buttonStyle(.plain)
+                    }
+                    Spacer(minLength: 0)
+                }.padding(.vertical, 4).card()
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                SectionLabel("Así se ve")
+                HStack(spacing: 12) {
+                    ModoLogo(size: 38)
+                    Chip(text: "Activo", tint: Theme.good)
+                    Chip(text: "Editado", tint: Theme.warn)
+                    Spacer()
+                    Button { } label: { Label("Activar", systemImage: "bolt.fill") }.buttonStyle(PrimaryButtonStyle()).frame(width: 140)
+                }.card()
+            }
+        }
+    }
+}
+
+// MARK: - General
+
+private struct PermissionsPane: View {
+    let store: ModoStore
+    private let model = PermissionsModel.shared
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some View {
+        PaneScroll(title: "Permisos", subtitle: "Lo que Modo necesita de macOS.") {
+            VStack(alignment: .leading, spacing: 8) {
+                SectionLabel("Necesarios")
+                PermissionCard(
+                    icon: "arrow.triangle.2.circlepath", title: "Automatización",
+                    why: "Para cerrar y abrir apps al cambiar de modo.",
+                    state: model.automation,
+                    primary: model.automation == .granted ? nil : ("Pedir permiso", { model.requestAutomation() }),
+                    secondary: ("Abrir ajustes", { model.openAutomationSettings() }))
+                if let place = model.protectedFolder {
+                    PermissionCard(
+                        icon: "folder", title: "Carpeta \(place.name)",
+                        why: "Para leer tus modos, que viven en \(place.name).",
+                        state: model.folder,
+                        primary: model.folder == .granted ? nil : ("Abrir ajustes", { model.openFolderSettings() }),
+                        help: "Actívala en «Archivos y carpetas».")
+                }
+                PermissionCard(
+                    icon: "internaldrive", title: "Acceso total al disco",
+                    why: "Para vaciar la Papelera y limpiar residuos de apps borradas.",
+                    state: model.disk,
+                    primary: model.disk == .granted ? nil : ("Abrir ajustes", { model.openFullDiskSettings() }),
+                    secondary: model.disk == .granted ? nil : ("Mostrar Modo", { model.revealApp() }),
+                    help: "Pulsa + en el ajuste, elige Modo y actívalo.")
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                SectionLabel("Opcional")
+                FanAccessCard()
+            }
+        }
+        .onAppear { model.watch(scriptPath: store.scriptPath); model.refresh() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in model.refresh() }
+    }
+}
+
+/// Ventilador: activar una vez el acceso para no escribir la contraseña en cada cambio
+private struct FanAccessCard: View {
+    private let fans = FanController.shared
+
+    var body: some View {
+        let on = fans.passwordless
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 12) {
+                IconBadge(symbol: "fan", tint: on ? Theme.good : Color.secondary, size: 34)
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 8) {
+                        Text("Control del ventilador").font(.callout.weight(.semibold))
+                        Chip(text: on ? "Sin contraseña" : "Pide contraseña", tint: on ? Theme.good : Theme.warn)
+                    }
+                    Text(on ? "Los botones del ventilador funcionan sin pedir contraseña."
+                            : "La pides una sola vez y luego ya no.")
+                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+            }
+            HStack(spacing: 8) {
+                if on { Button("Desactivar") { fans.disablePasswordless() }.buttonStyle(SoftButtonStyle(tint: Theme.bad)) }
+                else { Button("Activar sin contraseña") { fans.enablePasswordless() }.buttonStyle(PrimaryButtonStyle()).fixedSize() }
+                if fans.busy { ProgressView().controlSize(.small); Text("Esperando tu contraseña…").font(.caption).foregroundStyle(.secondary) }
+                Spacer()
+            }.disabled(fans.busy)
+            if let message = fans.message {
+                Label(message, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(Theme.warn).fixedSize(horizontal: false, vertical: true)
+            }
+            if !on {
+                Label("Instala un ayudante que solo puede mover el ventilador; «Desactivar» lo quita.", systemImage: "lock.shield")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .card(padding: 14)
+        .onAppear { fans.refreshAccess() }
+    }
+}
+
+private struct PermissionCard: View {
+    let icon: String
+    let title: String
+    let why: String
+    let state: PermissionState
+    var primary: (String, () -> Void)?
+    var secondary: (String, () -> Void)?
+    var info: String?
+    var help: String?
+
+    private var tint: Color { state == .granted ? Theme.good : state == .missing ? Theme.warn : Color.secondary }
+    private var label: String { info ?? (state == .granted ? "Concedido" : state == .missing ? "Falta" : "Sin comprobar") }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 12) {
+                IconBadge(symbol: icon, tint: tint, size: 34)
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 8) {
+                        Text(title).font(.callout.weight(.semibold))
+                        Chip(text: label, tint: state == .unknown ? .secondary : tint)
+                    }
+                    Text(why).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+            }
+            if primary != nil || secondary != nil {
+                HStack(spacing: 8) {
+                    if let primary { Button(primary.0, action: primary.1).buttonStyle(PrimaryButtonStyle()).fixedSize() }
+                    if let secondary { Button(secondary.0, action: secondary.1).buttonStyle(SoftButtonStyle()) }
+                    Spacer()
+                }
+            }
+            if let help, state != .granted { Label(help, systemImage: "lightbulb.min").font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+        }
+        .card(padding: 14)
+    }
+}
+
+private struct GeneralPane: View {
+    let store: ModoStore
+    @State private var launch: Bool?
+
+    var body: some View {
+        PaneScroll(title: "General", subtitle: "Arranque, carpetas y datos de la app.") {
+            VStack(alignment: .leading, spacing: 8) {
+                SectionLabel("Arranque")
+                SettingRow(title: "Abrir Modo al encender el Mac", detail: "Así el icono y el monitor ya están en la barra al iniciar sesión.") {
+                    if let launch {
+                        Toggle("", isOn: Binding(get: { launch }, set: { setLaunch($0) })).labelsHidden().toggleStyle(.switch)
+                    } else {
+                        ProgressView().controlSize(.small)
+                    }
+                }.card()
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                SectionLabel("Archivos")
+                VStack(alignment: .leading, spacing: 14) {
+                    SettingRow(title: "Carpeta de modos", detail: "Cada modo es un archivo .zsh que también puedes editar a mano.") {
+                        Button { store.revealFolder() } label: { Label("Mostrar", systemImage: "folder") }.buttonStyle(SoftButtonStyle())
+                    }
+                    Divider()
+                    SettingRow(title: "Script de Modo", detail: store.scriptPath) {
+                        Button { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: store.scriptPath)]) } label: { Label("Mostrar", systemImage: "doc") }.buttonStyle(SoftButtonStyle())
+                    }
+                }.card()
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                SectionLabel("Acerca de")
+                HStack(spacing: 12) {
+                    ModoLogo(size: 40)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Modo 0.1").font(.callout.weight(.semibold))
+                        Text("Cambia tu Mac de modo: cierra, abre y enciende lo que cada situación necesita.").font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button { NSApplication.shared.terminate(nil) } label: { Label("Salir de Modo", systemImage: "power") }.buttonStyle(SoftButtonStyle(tint: Theme.bad))
+                }.card()
+            }
+        }
+        .task { launch = await autostartOn() }
+    }
+
+    private func autostartOn() async -> Bool {
+        let result = await runScript(path: store.scriptPath, args: ["autostart", "status"])
+        return result.lines.contains { $0.contains(": activado") }
+    }
+
+    private func setLaunch(_ on: Bool) {
+        launch = on
+        Task {
+            _ = await runScript(path: store.scriptPath, args: ["autostart", on ? "on" : "off"])
+            launch = await autostartOn()
+        }
+    }
+}

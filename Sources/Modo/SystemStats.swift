@@ -1,0 +1,549 @@
+import AppKit
+import IOKit
+import ModoKit
+import Observation
+import SwiftUI
+
+// MARK: - Widgets
+
+/// Cada widget tiene su ícono en la barra de menú y su panel. Se pueden activar, quitar y ordenar.
+enum WidgetKind: String, CaseIterable, Identifiable {
+    case temp, gpu, cpu, ram, disk, power, modes
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .temp: "Temperaturas"
+        case .gpu: "GPU"
+        case .cpu: "CPU"
+        case .ram: "RAM"
+        case .disk: "Disco"
+        case .power: "Consumo"
+        case .modes: "Modos"
+        }
+    }
+    var summary: String {
+        switch self {
+        case .temp: "CPU y GPU, dos números apilados."
+        case .gpu: "Uso de la tarjeta gráfica."
+        case .cpu: "Uso del procesador, núcleos y procesos."
+        case .ram: "Memoria en uso, presión y procesos."
+        case .disk: "Espacio, lectura y escritura. Aquí está «Limpiar disco»."
+        case .power: "Vatios que gasta el Mac, historial y energía acumulada."
+        case .modes: "Cambiar de modo (Game, Code, Normal…)."
+        }
+    }
+    var icon: String {
+        switch self {
+        case .temp: "thermometer.medium"
+        case .gpu: "display"
+        case .cpu: "cpu"
+        case .ram: "memorychip"
+        case .disk: "internaldrive"
+        case .power: "powerplug.fill"
+        case .modes: "bolt.fill"
+        }
+    }
+    static let defaultOrder: [WidgetKind] = [.temp, .gpu, .cpu, .ram, .disk, .power, .modes]   // de izquierda a derecha
+}
+
+struct ProcessRow: Identifiable, Equatable {
+    var id: String { name }
+    let name: String
+    let value: Double      // CPU: % · RAM: bytes
+    var pids: [pid_t] = []     // todos los procesos con este nombre (la lista los suma)
+    var uid: uid_t = 0         // de quién son
+}
+
+struct RAMDetail: Equatable {
+    var app = 0.0, wired = 0.0, compressed = 0.0, free = 0.0, total = 0.0     // bytes
+    var swapUsed = 0.0
+    var pressure = 1                                                           // 1 normal · 2 aviso · 4 crítica
+}
+
+struct DiskDetail: Equatable {
+    var total = 0.0, free = 0.0                       // bytes
+    var readRate = 0.0, writeRate = 0.0               // bytes/s
+    var totalRead = 0.0, totalWritten = 0.0           // bytes desde que se fabricó el disco
+}
+
+struct GPUDetail: Equatable {
+    var renderer = 0.0, tiler = 0.0                   // 0…1
+    var memory = 0.0                                  // bytes asignados
+}
+
+/// Lecturas del sistema (sin permisos de administrador), historial y ajustes de los widgets.
+/// CPU: ticks de Mach · GPU/disco: IOKit · RAM: host_statistics64 · Temperaturas: sensores HID.
+@MainActor
+@Observable
+final class StatsStore {
+    struct Reading: Equatable {
+        var cpu: Double?        // 0…1
+        var gpu: Double?
+        var ram: Double?
+        var ssd: Double?
+        var cpuTemp: Double?    // °C
+        var ssdTemp: Double?
+        var coreTemp: Double?   // CPU: media de los sensores de núcleos (SMC: Tp*, Te*)
+        var gpuTemp: Double?    // GPU: media de sus sensores (SMC: Tg*)
+        var power: Double?      // vatios, consumo total del sistema
+    }
+
+    static let historyLength = 60
+
+    private(set) var reading = Reading()
+    private(set) var cpuHistory: [Double] = []
+    private(set) var gpuHistory: [Double] = []
+    private(set) var ramHistory: [Double] = []
+    private(set) var readHistory: [Double] = []
+    private(set) var writeHistory: [Double] = []
+    private(set) var cores: [Double] = []
+    private(set) var cpuUser = 0.0
+    private(set) var cpuSystem = 0.0
+    private(set) var ram = RAMDetail()
+    private(set) var disk = DiskDetail()
+    private(set) var gpuDetail = GPUDetail()
+    private(set) var sensors: [SensorReading] = []
+    private(set) var fans: [FanInfo] = []
+    private(set) var powerHistory: [Double] = []
+    let breakdown = DiskBreakdown()
+    @ObservationIgnored private var cpuKeys: [String]?      // claves del SMC de núcleos (se buscan una sola vez)
+    @ObservationIgnored private var gpuKeys: [String]?
+    private(set) var powerAvg = 0.0          // vatios, desde que se abrió Modo
+    private(set) var powerPeak = 0.0
+    private(set) var energyToday = 0.0       // Wh (solo cuenta el tiempo que Modo estuvo abierto)
+    private(set) var energySession = 0.0
+    @ObservationIgnored private var powerSum = 0.0
+    @ObservationIgnored private var powerCount = 0
+    @ObservationIgnored private var lastPowerAt: Date?
+    @ObservationIgnored private var lastEnergySave = Date.distantPast
+    @ObservationIgnored private var energyDay = StatsStore.dayKey()
+
+    private(set) var enabled: Set<WidgetKind>
+    private(set) var order: [WidgetKind]
+    /// La app lo usa para crear o quitar los íconos de la barra cuando cambian los ajustes
+    @ObservationIgnored var onSettingsChange: (() -> Void)?
+
+    @ObservationIgnored private var lastCores: [[UInt64]] = []   // por núcleo: user, system, idle, nice
+    @ObservationIgnored private var lastIO: (read: Double, write: Double, at: Date)?
+    @ObservationIgnored private let temperature = TemperatureReader()
+    @ObservationIgnored private let smc = SMC()
+    let coreGroups = CoreGroup.read()
+
+    init() {
+        let d = UserDefaults.standard
+        if let raw = d.array(forKey: "widgets.enabled") as? [String] { enabled = Set(raw.compactMap(WidgetKind.init(rawValue:))) } else { enabled = Set(WidgetKind.allCases) }
+        var saved = (d.array(forKey: "widgets.order") as? [String] ?? []).compactMap(WidgetKind.init(rawValue:))
+        for kind in WidgetKind.defaultOrder where !saved.contains(kind) { saved.append(kind) }
+        order = saved
+        energyToday = d.double(forKey: "power.wh." + energyDay)
+        // El widget de Consumo es nuevo: se enciende una sola vez; si luego lo quitas, se respeta
+        if !d.bool(forKey: "widgets.power.added") {
+            d.set(true, forKey: "widgets.power.added")
+            if d.array(forKey: "widgets.enabled") != nil { enabled.insert(.power); d.set(enabled.map(\.rawValue), forKey: "widgets.enabled") }
+        }
+    }
+
+    private static func dayKey() -> String {
+        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; f.locale = Locale(identifier: "en_US_POSIX")
+        return f.string(from: Date())
+    }
+
+    // MARK: Ajustes
+
+    func isEnabled(_ kind: WidgetKind) -> Bool { enabled.contains(kind) }
+    /// Los widgets activos, de izquierda a derecha
+    var active: [WidgetKind] { order.filter(enabled.contains) }
+
+    func setEnabled(_ kind: WidgetKind, _ value: Bool) {
+        if value { enabled.insert(kind) } else { enabled.remove(kind) }
+        UserDefaults.standard.set(enabled.map(\.rawValue), forKey: "widgets.enabled")
+        onSettingsChange?()
+        refresh()
+    }
+
+    func move(_ kind: WidgetKind, by step: Int) {
+        guard let i = order.firstIndex(of: kind), order.indices.contains(i + step) else { return }
+        order.swapAt(i, i + step)
+        UserDefaults.standard.set(order.map(\.rawValue), forKey: "widgets.order")
+        onSettingsChange?()
+    }
+
+    // MARK: Lectura
+
+    /// Se lee lo que tiene widget activo, o todo si el Dashboard está abierto
+    private func wants(_ kind: WidgetKind) -> Bool { enabled.contains(kind) || PanelVisibility.shared.windowOpen }
+
+    func refresh() {
+        var r = Reading()
+        if wants(.cpu) { r.cpu = readCPU() }
+        if wants(.gpu) { r.gpu = readGPU() }
+        if wants(.ram) { r.ram = readMemoryUsage()?.fraction; ram = readRAM() }
+        if wants(.disk) { r.ssd = readDisk() }
+        if wants(.temp) || wants(.cpu) || wants(.disk) || FanProfiles.shared.active == .freeze { readTemperatures(&r) }
+        if wants(.power) { readPower(&r) }
+        if r != reading { reading = r }
+        if let v = r.cpu { push(&cpuHistory, v) }
+        if let v = r.gpu { push(&gpuHistory, v) }
+        if let v = r.ram { push(&ramHistory, v) }
+        if let v = r.power { push(&powerHistory, v) }
+    }
+
+    /// Consumo total del sistema (clave PSTR del SMC, en vatios): sin permisos. Se integra en el tiempo para sacar Wh.
+    private func readPower(_ r: inout Reading) {
+        guard let smc, let watts = smc.readFloat("PSTR"), watts >= 0, watts < 1000 else { return }
+        r.power = watts
+        let now = Date()
+        let today = Self.dayKey()
+        if today != energyDay { energyDay = today; energyToday = 0 }
+        if let last = lastPowerAt {
+            let wh = watts * min(now.timeIntervalSince(last), 30) / 3600      // un hueco largo (suspensión) no cuenta
+            energyToday += wh; energySession += wh
+        }
+        lastPowerAt = now
+        powerSum += watts; powerCount += 1
+        powerAvg = powerSum / Double(powerCount)
+        powerPeak = max(powerPeak, watts)
+        if now.timeIntervalSince(lastEnergySave) > 30 {
+            UserDefaults.standard.set(energyToday, forKey: "power.wh." + energyDay)
+            lastEnergySave = now
+        }
+    }
+
+    private func push(_ array: inout [Double], _ value: Double) {
+        array.append(value)
+        if array.count > Self.historyLength { array.removeFirst(array.count - Self.historyLength) }
+    }
+
+    private func readCPU() -> Double? {
+        var info: processor_info_array_t?
+        var count: mach_msg_type_number_t = 0
+        var cpus: natural_t = 0
+        guard host_processor_info(mach_host_self(), PROCESSOR_CPU_LOAD_INFO, &cpus, &info, &count) == KERN_SUCCESS, let info else { return nil }
+        defer { vm_deallocate(mach_task_self_, vm_address_t(bitPattern: info), vm_size_t(count) * vm_size_t(MemoryLayout<integer_t>.stride)) }
+        let states = Int(CPU_STATE_MAX)
+        var now: [[UInt64]] = []
+        for i in 0..<Int(cpus) {
+            now.append([UInt64(info[i * states + Int(CPU_STATE_USER)]), UInt64(info[i * states + Int(CPU_STATE_SYSTEM)]),
+                        UInt64(info[i * states + Int(CPU_STATE_IDLE)]), UInt64(info[i * states + Int(CPU_STATE_NICE)])])
+        }
+        defer { lastCores = now }
+        guard lastCores.count == now.count else { return nil }
+        var perCore: [Double] = []
+        var user = 0.0, system = 0.0, idle = 0.0
+        for i in now.indices {
+            let d = zip(now[i], lastCores[i]).map { Double($0 &- $1) }   // user, system, idle, nice
+            let total = d.reduce(0, +)
+            guard total > 0 else { perCore.append(0); continue }
+            perCore.append((d[0] + d[1] + d[3]) / total)
+            user += d[0] + d[3]; system += d[1]; idle += d[2]
+        }
+        let all = user + system + idle
+        guard all > 0 else { return nil }
+        cores = perCore; cpuUser = user / all; cpuSystem = system / all
+        return (user + system) / all
+    }
+
+    private func readGPU() -> Double? {
+        var iterator: io_iterator_t = 0
+        guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("AGXAccelerator"), &iterator) == KERN_SUCCESS else { return nil }
+        defer { IOObjectRelease(iterator) }
+        var best: Double?
+        var entry = IOIteratorNext(iterator)
+        while entry != 0 {
+            var props: Unmanaged<CFMutableDictionary>?
+            if IORegistryEntryCreateCFProperties(entry, &props, kCFAllocatorDefault, 0) == KERN_SUCCESS,
+               let dict = props?.takeRetainedValue() as? [String: Any],
+               let perf = dict["PerformanceStatistics"] as? [String: Any],
+               let util = (perf["Device Utilization %"] as? NSNumber)?.doubleValue {
+                best = max(best ?? 0, util / 100)
+                gpuDetail = GPUDetail(renderer: ((perf["Renderer Utilization %"] as? NSNumber)?.doubleValue ?? 0) / 100,
+                                      tiler: ((perf["Tiler Utilization %"] as? NSNumber)?.doubleValue ?? 0) / 100,
+                                      memory: (perf["Alloc system memory"] as? NSNumber)?.doubleValue ?? 0)
+            }
+            IOObjectRelease(entry)
+            entry = IOIteratorNext(iterator)
+        }
+        return best
+    }
+
+    /// RAM como la cuenta Modo: app + cableada + comprimida
+    private func readRAM() -> RAMDetail {
+        var stats = vm_statistics64()
+        var count = mach_msg_type_number_t(MemoryLayout<vm_statistics64>.stride / MemoryLayout<integer_t>.stride)
+        let result = withUnsafeMutablePointer(to: &stats) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { host_statistics64(mach_host_self(), HOST_VM_INFO64, $0, &count) } }
+        var detail = RAMDetail()
+        detail.total = Double(ProcessInfo.processInfo.physicalMemory)
+        if result == KERN_SUCCESS {
+            let page = Double(sysconf(_SC_PAGESIZE))
+            detail.app = Double(stats.internal_page_count &- min(stats.internal_page_count, stats.purgeable_count)) * page
+            detail.wired = Double(stats.wire_count) * page
+            detail.compressed = Double(stats.compressor_page_count) * page
+            detail.free = max(0, detail.total - detail.app - detail.wired - detail.compressed)
+        }
+        var swap = xsw_usage(); var size = MemoryLayout<xsw_usage>.stride
+        if sysctlbyname("vm.swapusage", &swap, &size, nil, 0) == 0 { detail.swapUsed = Double(swap.xsu_used) }
+        var level: Int32 = 1; var lsize = MemoryLayout<Int32>.size
+        if sysctlbyname("kern.memorystatus_vm_pressure_level", &level, &lsize, nil, 0) == 0 { detail.pressure = Int(level) }
+        return detail
+    }
+
+    /// Espacio usado como lo cuenta Finder (lo «purgable» cuenta como libre) y lectura/escritura del disco
+    private func readDisk() -> Double? {
+        let url = URL(fileURLWithPath: "/")
+        guard let v = try? url.resourceValues(forKeys: [.volumeTotalCapacityKey, .volumeAvailableCapacityForImportantUsageKey]),
+              let total = v.volumeTotalCapacity, total > 0, let free = v.volumeAvailableCapacityForImportantUsage else { return nil }
+        var d = disk
+        d.total = Double(total); d.free = Double(free)
+        if let io = readIO() {
+            d.totalRead = io.read; d.totalWritten = io.write
+            if let last = lastIO, io.at.timeIntervalSince(last.at) > 0.2 {
+                let dt = io.at.timeIntervalSince(last.at)
+                d.readRate = max(0, (io.read - last.read) / dt); d.writeRate = max(0, (io.write - last.write) / dt)
+                push(&readHistory, d.readRate); push(&writeHistory, d.writeRate)
+            }
+            lastIO = (io.read, io.write, io.at)
+        }
+        disk = d
+        return 1 - Double(free) / Double(total)
+    }
+
+    /// Bytes leídos y escritos por el disco interno (el controlador que más ha movido)
+    private func readIO() -> (read: Double, write: Double, at: Date)? {
+        var iterator: io_iterator_t = 0
+        guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOBlockStorageDriver"), &iterator) == KERN_SUCCESS else { return nil }
+        defer { IOObjectRelease(iterator) }
+        var best: (Double, Double)?
+        var entry = IOIteratorNext(iterator)
+        while entry != 0 {
+            var props: Unmanaged<CFMutableDictionary>?
+            if IORegistryEntryCreateCFProperties(entry, &props, kCFAllocatorDefault, 0) == KERN_SUCCESS,
+               let dict = props?.takeRetainedValue() as? [String: Any], let st = dict["Statistics"] as? [String: Any] {
+                let r = (st["Bytes (Read)"] as? NSNumber)?.doubleValue ?? 0, w = (st["Bytes (Write)"] as? NSNumber)?.doubleValue ?? 0
+                if r + w > (best.map { $0.0 + $0.1 } ?? 0) { best = (r, w) }
+            }
+            IOObjectRelease(entry)
+            entry = IOIteratorNext(iterator)
+        }
+        return best.map { ($0.0, $0.1, Date()) }
+    }
+
+    private func readTemperatures(_ r: inout Reading) {
+        let all = temperature.readAll()
+        sensors = all
+        if let smc { let now = FanReader.read(smc); if now != fans { fans = now } }
+        let die = all.filter { $0.name.contains("tdie") }.map(\.value)
+        let nand = all.filter { $0.name.contains("NAND") }.map(\.value)
+        r.cpuTemp = die.isEmpty ? nil : die.reduce(0, +) / Double(die.count)
+        r.ssdTemp = nand.isEmpty ? nil : nand.reduce(0, +) / Double(nand.count)
+        if let smc {
+            if cpuKeys == nil { (cpuKeys, gpuKeys) = smc.temperatureKeys() }
+            func mean(_ keys: [String]) -> Double? {
+                let v = keys.compactMap { smc.readFloat($0) }.filter { $0 > 5 && $0 < 130 }
+                return v.isEmpty ? nil : v.reduce(0, +) / Double(v.count)
+            }
+            r.coreTemp = mean(cpuKeys ?? [])
+            r.gpuTemp = mean(gpuKeys ?? [])
+        }
+    }
+
+    // MARK: Procesos (se piden solo cuando un panel está abierto)
+
+    func topProcessesByCPU() async -> [ProcessRow] {
+        Self.parse(await runCommand("/bin/ps", ["-Aceo", "pid,uid,pcpu,comm", "-r"]), limit: 6, sum: false)
+    }
+
+    func topProcessesByMemory() async -> [ProcessRow] {
+        Self.parse(await runCommand("/bin/ps", ["-Aceo", "pid,uid,rss,comm", "-m"]), limit: 7, sum: true, scale: 1024)
+    }
+
+    private static func parse(_ text: String, limit: Int, sum: Bool, scale: Double = 1) -> [ProcessRow] {
+        var totals: [String: Double] = [:], order: [String] = [], pids: [String: [pid_t]] = [:], owners: [String: uid_t] = [:]
+        for line in text.split(separator: "\n").dropFirst() {
+            let parts = line.split(separator: " ", maxSplits: 3, omittingEmptySubsequences: true)
+            guard parts.count == 4, let pid = pid_t(parts[0]), let uid = uid_t(parts[1]), let value = Double(parts[2]) else { continue }
+            let name = String(parts[3]).trimmingCharacters(in: .whitespaces)
+            if totals[name] == nil { order.append(name); owners[name] = uid }
+            totals[name, default: 0] += value * scale
+            pids[name, default: []].append(pid)
+        }
+        let rows = order.map { ProcessRow(name: $0, value: totals[$0] ?? 0, pids: pids[$0] ?? [], uid: owners[$0] ?? 0) }
+        return Array((sum ? rows.sorted { $0.value > $1.value } : rows).prefix(limit))
+    }
+}
+
+/// Un tipo de núcleo del chip (Apple Silicon mezcla varios) y cuántos hay
+struct CoreGroup: Equatable {
+    let name: String        // Efficiency, Performance, Super…
+    let count: Int
+
+    var title: String {
+        switch name {
+        case "Efficiency": "Eficiencia"
+        case "Performance": "Rendimiento"
+        case "Super": "Super"
+        default: name
+        }
+    }
+    var hint: String {
+        switch name {
+        case "Efficiency": "tareas de fondo, gastan poco"
+        case "Performance": "tareas pesadas"
+        case "Super": "lo más exigente"
+        default: ""
+        }
+    }
+
+    /// Los grupos en el orden en que el sistema numera los núcleos: de los más ahorradores a los más potentes
+    static func read() -> [CoreGroup] {
+        func int(_ key: String) -> Int? { var v: Int32 = 0; var size = MemoryLayout<Int32>.size; return sysctlbyname(key, &v, &size, nil, 0) == 0 ? Int(v) : nil }
+        func text(_ key: String) -> String? {
+            var size = 0
+            guard sysctlbyname(key, nil, &size, nil, 0) == 0, size > 0 else { return nil }
+            var buffer = [CChar](repeating: 0, count: size)
+            return sysctlbyname(key, &buffer, &size, nil, 0) == 0 ? String(cString: buffer) : nil
+        }
+        guard let levels = int("hw.nperflevels"), levels > 0 else { return [] }
+        return (0..<levels).reversed().compactMap { i in
+            guard let name = text("hw.perflevel\(i).name"), let count = int("hw.perflevel\(i).logicalcpu") else { return nil }
+            return CoreGroup(name: name, count: count)
+        }
+    }
+}
+
+struct SensorReading: Equatable {
+    let name: String
+    let value: Double
+}
+
+/// Ejecuta un programa y devuelve lo que imprime (fuera del hilo principal)
+func runCommand(_ path: String, _ args: [String]) async -> String {
+    await Task.detached {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: path)
+        process.arguments = args
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        process.standardError = FileHandle.nullDevice
+        do { try process.run() } catch { return "" }
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        return String(decoding: data, as: UTF8.self)
+    }.value
+}
+
+/// Temperaturas del chip y del SSD. Usa los sensores HID que Apple no documenta, cargados en tiempo de ejecución:
+/// si en alguna versión de macOS desaparecen, simplemente devuelve una lista vacía y los números se muestran como «—».
+final class TemperatureReader {
+    private typealias CreateF = @convention(c) (CFAllocator?) -> Unmanaged<CFTypeRef>?
+    private typealias SetMatchF = @convention(c) (CFTypeRef, CFDictionary) -> Void
+    private typealias CopyServicesF = @convention(c) (CFTypeRef) -> Unmanaged<CFArray>?
+    private typealias CopyPropF = @convention(c) (CFTypeRef, CFString) -> Unmanaged<CFTypeRef>?
+    private typealias CopyEventF = @convention(c) (CFTypeRef, Int64, Int32, Int64) -> Unmanaged<CFTypeRef>?
+    private typealias FloatF = @convention(c) (CFTypeRef, Int32) -> Double
+
+    private let client: CFTypeRef?
+    private let copyServices: CopyServicesF?
+    private let copyProp: CopyPropF?
+    private let copyEvent: CopyEventF?
+    private let getFloat: FloatF?
+
+    init() {
+        guard let handle = dlopen("/System/Library/Frameworks/IOKit.framework/IOKit", RTLD_NOW),
+              let c = dlsym(handle, "IOHIDEventSystemClientCreate"), let m = dlsym(handle, "IOHIDEventSystemClientSetMatching"),
+              let s = dlsym(handle, "IOHIDEventSystemClientCopyServices"), let p = dlsym(handle, "IOHIDServiceClientCopyProperty"),
+              let e = dlsym(handle, "IOHIDServiceClientCopyEvent"), let f = dlsym(handle, "IOHIDEventGetFloatValue"),
+              let created = unsafeBitCast(c, to: CreateF.self)(kCFAllocatorDefault)?.takeRetainedValue() else {
+            client = nil; copyServices = nil; copyProp = nil; copyEvent = nil; getFloat = nil; return
+        }
+        unsafeBitCast(m, to: SetMatchF.self)(created, ["PrimaryUsagePage": 0xff00, "PrimaryUsage": 5] as CFDictionary)
+        client = created
+        copyServices = unsafeBitCast(s, to: CopyServicesF.self)
+        copyProp = unsafeBitCast(p, to: CopyPropF.self)
+        copyEvent = unsafeBitCast(e, to: CopyEventF.self)
+        getFloat = unsafeBitCast(f, to: FloatF.self)
+    }
+
+    /// Todos los sensores de temperatura (nombre, °C)
+    func readAll() -> [SensorReading] {
+        guard let client, let copyServices, let copyProp, let copyEvent, let getFloat,
+              let services = copyServices(client)?.takeRetainedValue() as [AnyObject]? else { return [] }
+        var result: [SensorReading] = []
+        for service in services {
+            let name = (copyProp(service, "Product" as CFString)?.takeRetainedValue() as? String) ?? ""
+            guard !name.isEmpty, let event = copyEvent(service, 15, 0, 0)?.takeRetainedValue() else { continue }
+            let value = getFloat(event, 15 << 16)
+            guard value > 0, value < 150 else { continue }
+            result.append(SensorReading(name: name, value: value))
+        }
+        return result
+    }
+}
+
+// MARK: - Lo que se dibuja en la barra de menú (un ícono por widget)
+
+/// Columna apilada (nombre pequeño arriba, valor abajo) o línea compacta. Se pinta como imagen «plantilla».
+struct WidgetBarView: View {
+    let kind: WidgetKind
+    let reading: StatsStore.Reading
+    var compact = false
+    var padding: CGFloat = 8
+
+    private func pct(_ v: Double?) -> String { v.map { "\(Int(($0 * 100).rounded()))%" } ?? "—" }
+    private func deg(_ v: Double?) -> String { v.map { "\(Int($0.rounded()))°" } ?? "—" }
+
+    private var label: String { kind == .disk ? "SSD" : kind.title.uppercased() }
+    private var value: String {
+        switch kind {
+        case .cpu: pct(reading.cpu)
+        case .gpu: pct(reading.gpu)
+        case .ram: pct(reading.ram)
+        case .disk: pct(reading.ssd)
+        case .power: reading.power.map { String(format: "%.1f W", $0) } ?? "—"
+        default: ""
+        }
+    }
+
+    private func tempLine(_ symbol: String, _ value: Double?) -> some View {
+        HStack(spacing: 3) {
+            Image(systemName: symbol).font(.system(size: 8, weight: .semibold)).opacity(0.65)
+            Text(deg(value)).font(.system(size: 10.5, weight: .semibold, design: .rounded)).monospacedDigit()
+        }
+    }
+
+    var body: some View {
+        Group {
+            if kind == .temp {
+                if compact {
+                    Text("\(deg(reading.coreTemp ?? reading.cpuTemp)) \(deg(reading.gpuTemp))").font(.system(size: 12, weight: .semibold, design: .rounded)).monospacedDigit()
+                } else {
+                    // Arriba la CPU y abajo la GPU, cada una con su iconito
+                    VStack(alignment: .trailing, spacing: -1.5) {
+                        tempLine("cpu", reading.coreTemp ?? reading.cpuTemp)
+                        tempLine("display", reading.gpuTemp)
+                    }
+                }
+            } else if compact {
+                Text("\(label) \(value)").font(.system(size: 12, weight: .semibold, design: .rounded)).monospacedDigit()
+            } else {
+                VStack(spacing: -1.5) {
+                    Text(label).font(.system(size: 8.5, weight: .semibold)).opacity(0.65)
+                    Text(value).font(.system(size: 11.5, weight: .semibold, design: .rounded)).monospacedDigit()
+                }
+                .frame(minWidth: 36)
+            }
+        }
+        .foregroundStyle(.black)    // imagen «plantilla»: macOS la pinta del color de la barra de menú
+        .padding(.horizontal, padding)
+        .frame(height: 22)
+    }
+}
+
+@MainActor
+func widgetMenuBarImage(_ kind: WidgetKind, reading: StatsStore.Reading, compact: Bool, padding: CGFloat) -> NSImage? {
+    let renderer = ImageRenderer(content: WidgetBarView(kind: kind, reading: reading, compact: compact, padding: padding))
+    renderer.scale = NSScreen.main?.backingScaleFactor ?? 2
+    guard let image = renderer.nsImage else { return nil }
+    image.isTemplate = true
+    return image
+}
