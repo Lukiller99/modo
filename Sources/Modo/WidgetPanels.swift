@@ -26,6 +26,7 @@ struct WidgetPopoverView: View {
             case .gpu:   GPUPanel(stats: stats)
             case .disk:  DiskPanel(store: store, stats: stats)
             case .temp:  TempPanel(stats: stats)
+            case .network: NetworkPanel(stats: stats)
             case .power: PowerPanel(stats: stats)
             }
         }
@@ -681,6 +682,29 @@ private struct PowerPanel: View {
                 Tile(icon: "arrow.up.to.line", value: String(format: "%.1f W", stats.powerPeak), caption: L("Máximo"), tint: Theme.temp)
                 Tile(icon: "sun.max", value: formatEnergy(stats.energyToday), caption: L("Hoy"), tint: Theme.power)
                 Tile(icon: "calendar", value: String(format: "≈ %.1f kWh", perMonth), caption: L("Al mes, a este ritmo"), tint: .secondary)
+            }
+        }
+    }
+}
+
+// MARK: - Red
+
+private struct NetworkPanel: View {
+    let stats: StatsStore
+
+    var body: some View {
+        let n = stats.net
+        let peakDown = stats.downHistory.max() ?? 0, peakUp = stats.upHistory.max() ?? 0
+        PanelShell(title: L("Red"), icon: "arrow.up.arrow.down", tint: Theme.accent) {
+            HeroCard(title: L("Bajada"), value: formatRate(n.downRate), detail: "↑ \(formatRate(n.upRate))", tint: Theme.accent,
+                     note: stats.downHistory.count > 3 ? L("pico %@", formatRate(peakDown)) : nil,
+                     series: [(stats.downHistory, Theme.accent), (stats.upHistory, Theme.temp)],
+                     maxValue: max(peakDown, peakUp, 1))
+            TileGrid {
+                Tile(icon: "arrow.down.circle", value: formatBytes(n.sessionDown), caption: L("Bajado en esta sesión"), tint: Theme.accent)
+                Tile(icon: "arrow.up.circle", value: formatBytes(n.sessionUp), caption: L("Subido en esta sesión"), tint: Theme.temp)
+                Tile(icon: "arrow.down.to.line", value: formatRate(peakDown), caption: L("Pico de bajada"), tint: .secondary)
+                Tile(icon: "arrow.up.to.line", value: formatRate(peakUp), caption: L("Pico de subida"), tint: .secondary)
             }
         }
     }

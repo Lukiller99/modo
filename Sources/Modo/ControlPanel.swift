@@ -577,6 +577,7 @@ private struct WidgetsPane: View {
         case .cpu: Theme.cpu
         case .ram: Theme.ram
         case .disk: Theme.disk
+        case .network: Theme.accent
         case .power: Theme.power
         case .modes: Theme.accent
         }

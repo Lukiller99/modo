@@ -444,3 +444,10 @@
 "Pantalla" = "Display";
 "Red" = "Network";
 "Sesión ↓ %@ · ↑ %@" = "Session ↓ %@ · ↑ %@";
+"Velocidad de bajada y subida, y lo que llevas en esta sesión." = "Download and upload speed, and what you've transferred this session.";
+"Bajada" = "Download";
+"pico %@" = "peak %@";
+"Bajado en esta sesión" = "Downloaded this session";
+"Subido en esta sesión" = "Uploaded this session";
+"Pico de bajada" = "Peak download";
+"Pico de subida" = "Peak upload";

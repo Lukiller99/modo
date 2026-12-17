@@ -104,6 +104,7 @@ enum Snapshot {
         await shot("4-gpu", WidgetPopoverView(kind: .gpu, store: store, stats: stats))
         await shot("5-disco", WidgetPopoverView(kind: .disk, store: store, stats: stats), wait: 40)
         await shot("13-consumo", WidgetPopoverView(kind: .power, store: store, stats: stats), wait: 2.5)
+        await shot("13b-red", WidgetPopoverView(kind: .network, store: store, stats: stats), wait: 3)
         await shot("6-temp", WidgetPopoverView(kind: .temp, store: store, stats: stats))
         await store.startCleanAudit()
         await shot("7-disco-limpiar", WidgetPopoverView(kind: .disk, store: store, stats: stats))

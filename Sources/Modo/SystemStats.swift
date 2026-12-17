@@ -8,7 +8,7 @@ import SwiftUI
 
 /// Cada widget tiene su ícono en la barra de menú y su panel. Se pueden activar, quitar y ordenar.
 enum WidgetKind: String, CaseIterable, Identifiable {
-    case temp, gpu, cpu, ram, disk, power, modes
+    case temp, gpu, cpu, ram, disk, network, power, modes
     var id: String { rawValue }
 
     var title: String {
@@ -18,6 +18,7 @@ enum WidgetKind: String, CaseIterable, Identifiable {
         case .cpu: "CPU"
         case .ram: "RAM"
         case .disk: L("Disco")
+        case .network: L("Red")
         case .power: L("Consumo")
         case .modes: L("Modos")
         }
@@ -29,6 +30,7 @@ enum WidgetKind: String, CaseIterable, Identifiable {
         case .cpu: L("Uso del procesador, núcleos y procesos.")
         case .ram: L("Memoria en uso, presión y procesos.")
         case .disk: L("Espacio, lectura y escritura. Aquí está «Limpiar disco».")
+        case .network: L("Velocidad de bajada y subida, y lo que llevas en esta sesión.")
         case .power: L("Vatios que gasta el Mac, historial y energía acumulada.")
         case .modes: L("Cambiar de modo (Game, Code, Normal…).")
         }
@@ -40,11 +42,12 @@ enum WidgetKind: String, CaseIterable, Identifiable {
         case .cpu: "cpu"
         case .ram: "memorychip"
         case .disk: "internaldrive"
+        case .network: "arrow.up.arrow.down"
         case .power: "powerplug.fill"
         case .modes: "bolt.fill"
         }
     }
-    static let defaultOrder: [WidgetKind] = [.temp, .gpu, .cpu, .ram, .disk, .power, .modes]   // de izquierda a derecha
+    static let defaultOrder: [WidgetKind] = [.temp, .gpu, .cpu, .ram, .disk, .network, .power, .modes]   // de izquierda a derecha
 }
 
 struct ProcessRow: Identifiable, Equatable {
@@ -92,6 +95,8 @@ final class StatsStore {
         var coreTemp: Double?   // CPU: media de los sensores de núcleos (SMC: Tp*, Te*)
         var gpuTemp: Double?    // GPU: media de sus sensores (SMC: Tg*)
         var power: Double?      // vatios, consumo total del sistema
+        var netDown: Double?    // bytes/s
+        var netUp: Double?
     }
 
     static let historyLength = 60
@@ -144,13 +149,21 @@ final class StatsStore {
         let d = UserDefaults.standard
         if let raw = d.array(forKey: "widgets.enabled") as? [String] { enabled = Set(raw.compactMap(WidgetKind.init(rawValue:))) } else { enabled = Set(WidgetKind.allCases) }
         var saved = (d.array(forKey: "widgets.order") as? [String] ?? []).compactMap(WidgetKind.init(rawValue:))
-        for kind in WidgetKind.defaultOrder where !saved.contains(kind) { saved.append(kind) }
+        for kind in WidgetKind.defaultOrder where !saved.contains(kind) {
+            // El widget nuevo de Red va junto al de Disco; los demás, al final
+            if kind == .network, let i = saved.firstIndex(of: .disk) { saved.insert(kind, at: i + 1) } else { saved.append(kind) }
+        }
         order = saved
         energyToday = d.double(forKey: "power.wh." + energyDay)
         // El widget de Consumo es nuevo: se enciende una sola vez; si luego lo quitas, se respeta
         if !d.bool(forKey: "widgets.power.added") {
             d.set(true, forKey: "widgets.power.added")
             if d.array(forKey: "widgets.enabled") != nil { enabled.insert(.power); d.set(enabled.map(\.rawValue), forKey: "widgets.enabled") }
+        }
+        // Igual con el de Red
+        if !d.bool(forKey: "widgets.network.added") {
+            d.set(true, forKey: "widgets.network.added")
+            if d.array(forKey: "widgets.enabled") != nil { enabled.insert(.network); d.set(enabled.map(\.rawValue), forKey: "widgets.enabled") }
         }
     }
 
@@ -192,7 +205,7 @@ final class StatsStore {
         if wants(.disk) { r.ssd = readDisk() }
         if wants(.temp) || wants(.cpu) || wants(.disk) || FanProfiles.shared.active == .freeze { readTemperatures(&r) }
         if wants(.power) { readPower(&r) }
-        if PanelVisibility.shared.windowOpen { readNetwork() } else { lastNet = [:]; lastNetAt = nil }
+        if wants(.network) { readNetwork(); r.netDown = net.downRate; r.netUp = net.upRate } else { lastNet = [:]; lastNetAt = nil }
         if r != reading { reading = r }
         if let v = r.cpu { push(&cpuHistory, v) }
         if let v = r.gpu { push(&gpuHistory, v) }
@@ -557,6 +570,7 @@ struct WidgetBarView: View {
         case .disk: Theme.disk
         case .power: Theme.power
         case .temp: Theme.temp
+        case .network: Theme.accent
         default: Theme.accent
         }
     }
@@ -584,6 +598,20 @@ struct WidgetBarView: View {
         }
     }
 
+    /// Velocidad corta para la barra: «0K», «850K», «1.4M»
+    private func barRate(_ v: Double?) -> String {
+        guard let v else { return "—" }
+        if v >= 1_000_000 { return String(format: "%.1fM", v / 1_000_000) }
+        if v >= 1_000 { return String(format: "%.0fK", v / 1_000) }
+        return "0K"
+    }
+    private func rateLine(_ symbol: String, _ v: Double?) -> some View {
+        HStack(spacing: 2) {
+            Image(systemName: symbol).font(.system(size: 7.5 * scale, weight: .bold)).opacity(0.65)
+            Text(barRate(v)).font(.system(size: 10.5 * scale, weight: .semibold, design: design)).monospacedDigit()
+        }
+    }
+
     private func tempLine(_ symbol: String, _ value: Double?) -> some View {
         HStack(spacing: 3) {
             Image(systemName: symbol).font(.system(size: 8 * scale, weight: .semibold)).opacity(0.65)
@@ -602,6 +630,16 @@ struct WidgetBarView: View {
                         tempLine("cpu", reading.coreTemp ?? reading.cpuTemp)
                         tempLine("display", reading.gpuTemp)
                     }
+                }
+            } else if kind == .network {
+                if compact {
+                    Text("↓\(barRate(reading.netDown)) ↑\(barRate(reading.netUp))").font(.system(size: 12 * scale, weight: .semibold, design: design)).monospacedDigit()
+                } else {
+                    VStack(alignment: .trailing, spacing: -1.5) {
+                        rateLine("arrow.down", reading.netDown)
+                        rateLine("arrow.up", reading.netUp)
+                    }
+                    .frame(minWidth: 36)
                 }
             } else if compact {
                 Text("\(label) \(value)").font(.system(size: 12 * scale, weight: .semibold, design: design)).monospacedDigit()
