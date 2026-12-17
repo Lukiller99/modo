@@ -26,9 +26,9 @@ struct ProfileEditor: View {
             }.buttonStyle(.plain)
             if advancedExpanded {
                 VStack(alignment: .leading, spacing: 10) {
-                    field("Al entrar, ejecutar", "Comando de Terminal (opcional)", d.runOnStart)
-                    field("Al salir, ejecutar", "Comando de Terminal (opcional)", d.runOnLeave)
-                    Text("Se ejecutan con tu usuario. Úsalos solo si sabes lo que hacen. Para varios comandos, sepáralos con «;» (no con comas): «xcrun simctl shutdown all; ollama stop llama3.2». Otros ejemplos: «launchctl stop ETIQUETA» para un servicio y «launchctl start ETIQUETA» para encenderlo.")
+                    CommandList(title: "Al entrar, ejecutar", text: d.runOnStart)
+                    CommandList(title: "Al salir, ejecutar", text: d.runOnLeave)
+                    Text("Se ejecutan uno tras otro, con tu usuario. Úsalos solo si sabes lo que hacen. Ejemplos: «xcrun simctl shutdown all», «launchctl stop ETIQUETA» para apagar un servicio y «launchctl start ETIQUETA» para encenderlo.")
                         .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }.card()
                 // Opciones de versiones anteriores: ya no se editan aquí (se usan comandos). Si el modo las tiene, siguen funcionando y se puede quitarlas.
@@ -174,5 +174,48 @@ struct ProfileEditor: View {
                     .buttonStyle(SoftButtonStyle())
             }
         }
+    }
+}
+
+
+/// Comandos de Terminal de un modo: uno por fila, con una «x» para quitarlo y un botón para añadir otro.
+/// Por dentro se guardan en una sola línea separada por «;», que es lo que lee el motor.
+private struct CommandList: View {
+    let title: String
+    @Binding var text: String
+    @State private var rows: [Row] = []
+
+    struct Row: Identifiable { let id = UUID(); var text: String }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.caption).foregroundStyle(.secondary)
+            ForEach($rows) { $row in
+                HStack(spacing: 6) {
+                    TextField("Comando de Terminal", text: $row.text)
+                        .textFieldStyle(.plain).font(.system(.callout, design: .monospaced))
+                        .padding(.horizontal, 10).padding(.vertical, 7)
+                        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.primary.opacity(0.07)))
+                    Button { rows.removeAll { $0.id == row.id } } label: {
+                        Image(systemName: "xmark").font(.system(size: 11, weight: .bold)).frame(width: 26, height: 26)
+                            .background(Circle().fill(Color.primary.opacity(0.07))).contentShape(Circle())
+                    }
+                    .buttonStyle(.plain).foregroundStyle(.secondary)
+                    .help("Quitar este comando")
+                }
+            }
+            Button { rows.append(Row(text: "")) } label: { Label("Añadir comando", systemImage: "plus") }
+                .buttonStyle(SoftButtonStyle())
+        }
+        .onAppear { load() }
+        .onChange(of: rows.map(\.text)) { push() }
+        .onChange(of: text) { if ModoStore.joinCommands(rows.map(\.text)) != text { load() } }   // otro modo o un borrador del asistente
+    }
+
+    private func load() { rows = ModoStore.commands(text).map { Row(text: $0) } }
+
+    private func push() {
+        let joined = ModoStore.joinCommands(rows.map(\.text))
+        if joined != text { text = joined }
     }
 }

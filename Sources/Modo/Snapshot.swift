@@ -112,6 +112,16 @@ enum Snapshot {
         await shot("12b-dashboard-top", PanelView(store: store, stats: stats, state: { let s = PanelState(); s.section = .dashboard; return s }()).frame(width: 1120, height: 440))
         await shot("8-panel-widgets", PanelView(store: store, stats: stats, state: { let s = PanelState(); s.section = .widgets; return s }()).frame(width: 1120, height: 640))
         await shot("9-panel-modos", PanelView(store: store, stats: stats, state: { let s = PanelState(); s.section = .modos; return s }()).frame(width: 1120, height: 640))
+        // MODO_SNAPSHOT_EDITOR=1 → el editor con varios comandos (un borrador, no se guarda nada)
+        if ProcessInfo.processInfo.environment["MODO_SNAPSHOT_EDITOR"] != nil {
+            var d = ModoStore.Draft(); d.id = "demo"; d.desc = "Modo de prueba"
+            d.runOnStart = "launchctl start actions.runner.uno; launchctl start actions.runner.dos; echo \"a;b\""
+            d.runOnLeave = "launchctl stop actions.runner.uno; launchctl stop actions.runner.dos"
+            store.draft = d
+            await shot("23-editor-comandos", PanelView(store: store, stats: stats, state: { let s = PanelState(); s.section = .modos; return s }()).frame(width: 1120, height: 900), wait: 1.2)
+            print("COMANDOS:", ModoStore.commands(d.runOnStart), "|", ModoStore.joinCommands(ModoStore.commands(d.runOnStart)))
+            fflush(stdout); NSApp.terminate(nil); return
+        }
         // Generador de modos: guarda uno de prueba con las opciones nuevas (la prueba lo borra después)
         if ProcessInfo.processInfo.environment["MODO_SNAPSHOT_RENDER"] != nil {
             var d = ModoStore.Draft(); d.id = "zzprueba"; d.desc = "prueba"; d.muteSound = true

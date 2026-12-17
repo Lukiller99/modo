@@ -326,6 +326,24 @@ final class ModoStore {
         text.split(whereSeparator: { $0 == "," || $0 == "\n" }).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
     }
 
+    /// «a; b; c» → ["a", "b", "c"]. El «;» dentro de comillas no separa (p. ej. echo "a;b")
+    static func commands(_ text: String) -> [String] {
+        var out: [String] = [], current = "", quote: Character? = nil
+        for ch in text.replacingOccurrences(of: "\n", with: ";") {
+            if let q = quote { current.append(ch); if ch == q { quote = nil }; continue }
+            if ch == "\"" || ch == "'" { quote = ch; current.append(ch); continue }
+            if ch == ";" { out.append(current); current = ""; continue }
+            current.append(ch)
+        }
+        out.append(current)
+        return out.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    }
+
+    /// Lo contrario: los comandos en una sola línea, que es lo que lee el motor
+    static func joinCommands(_ list: [String]) -> String {
+        list.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }.joined(separator: "; ")
+    }
+
     /// Texto zsh entre comillas dobles (se escapan \, ", $ y `)
     static func quote(_ text: String) -> String {
         "\"" + text.map { "\\\"$`".contains($0) ? "\\\($0)" : String($0) }.joined() + "\""
