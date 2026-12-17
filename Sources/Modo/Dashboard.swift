@@ -198,27 +198,25 @@ struct DashboardPane: View {
     @State private var cpuRows: [ProcessRow] = []
     @State private var ramRows: [ProcessRow] = []
     @State private var showSerial = false
+    @State private var contentWidth: CGFloat = 900
     private let visibility = PanelVisibility.shared
 
     var body: some View {
         let i = mac.info
+        // 3 columnas si hay sitio de sobra, 2 en una ventana normal
+        let columns = contentWidth >= 1000 ? 3 : 2
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 header(i)
                 live
-                HStack(alignment: .top, spacing: 14) { processor(i); memory(i) }
                 cores
-                HStack(alignment: .top, spacing: 14) { storage(i); graphics(i) }
-                HStack(alignment: .top, spacing: 14) { sensors; thisMac(i) }
-                HStack(alignment: .top, spacing: 14) {
-                    DashCard(title: "Procesos · CPU", icon: "cpu", tint: Theme.cpu) { ProcessBars(rows: cpuRows, tint: Theme.cpu) { String(format: "%.1f%%", $0) } }
-                    DashCard(title: "Procesos · Memoria", icon: "memorychip", tint: Theme.ram) { ProcessBars(rows: ramRows, tint: Theme.ram) { formatBytes($0, memory: true) } }
-                }
+                cardGrid(i, columns: columns)
             }
-            .padding(.top, 38).padding([.horizontal, .bottom], 24)
-            .frame(maxWidth: 760, alignment: .leading)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: 1240, alignment: .leading)
+            .padding(.vertical, 24).padding(.horizontal, 32)
+            .frame(maxWidth: .infinity)
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { contentWidth = $0 }
         .task { await mac.load() }
         .task(id: visibility.windowOpen) {
             while visibility.windowOpen, !Task.isCancelled {
@@ -255,7 +253,7 @@ struct DashboardPane: View {
         let ssd = stats.reading.ssd ?? 0
         let peak = max((stats.readHistory + stats.writeHistory).max() ?? 1, 1)
         let fan = stats.fans.first
-        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4), spacing: 10) {
+        return LazyVGrid(columns: [GridItem(.adaptive(minimum: 176, maximum: 330), spacing: 10, alignment: .top)], spacing: 10) {
             LiveCard(title: "CPU", value: percent(cpu), caption: peakNote(stats.cpuHistory), tint: Theme.cpu, series: [(stats.cpuHistory, Theme.cpu)])
             LiveCard(title: "Memoria", value: percent(ram), caption: "\(formatBytes(stats.ram.app + stats.ram.wired + stats.ram.compressed, memory: true)) en uso", tint: Theme.ram, series: [(stats.ramHistory, Theme.ram)])
             LiveCard(title: "GPU", value: percent(gpu), caption: peakNote(stats.gpuHistory), tint: Theme.gpu, series: [(stats.gpuHistory, Theme.gpu)])
@@ -266,6 +264,28 @@ struct DashboardPane: View {
                      series: [(stats.powerHistory, Theme.power)], maxValue: max(stats.powerHistory.max() ?? 10, 10))
             LiveCard(title: "Energía hoy", value: formatEnergy(stats.energyToday), caption: "≈ \(String(format: "%.1f", stats.powerAvg * 24 * 30 / 1000)) kWh al mes", tint: Theme.power)
             LiveCard(title: "Ventilador", value: fan.map { "\(Int($0.rpm.rounded()))" } ?? "—", caption: fan.map { $0.manual ? "RPM · manual" : "RPM · automático" } ?? "Sin ventilador", tint: Theme.cpu)
+        }
+    }
+
+    // MARK: Rejilla de tarjetas
+
+    /// Las tarjetas de detalle, en filas que comparten altura
+    private func cardGrid(_ i: MacInfo, columns: Int) -> some View {
+        let cards: [AnyView] = [
+            AnyView(processor(i)), AnyView(memory(i)), AnyView(storage(i)), AnyView(graphics(i)),
+            AnyView(sensors), AnyView(thisMac(i)),
+            AnyView(DashCard(title: "Procesos · CPU", icon: "cpu", tint: Theme.cpu) { ProcessBars(rows: cpuRows, tint: Theme.cpu) { String(format: "%.1f%%", $0) } }),
+            AnyView(DashCard(title: "Procesos · Memoria", icon: "memorychip", tint: Theme.ram) { ProcessBars(rows: ramRows, tint: Theme.ram) { formatBytes($0, memory: true) } }),
+        ]
+        let rows = stride(from: 0, to: cards.count, by: columns).map { Array(cards[$0 ..< min($0 + columns, cards.count)]) }
+        return Grid(alignment: .topLeading, horizontalSpacing: 14, verticalSpacing: 14) {
+            ForEach(rows.indices, id: \.self) { r in
+                GridRow {
+                    ForEach(rows[r].indices, id: \.self) { c in rows[r][c].frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading) }
+                    // Una última fila incompleta deja el hueco en blanco
+                    if rows[r].count < columns { ForEach(0 ..< (columns - rows[r].count), id: \.self) { _ in Color.clear.gridCellUnsizedAxes([.horizontal, .vertical]) } }
+                }
+            }
         }
     }
 

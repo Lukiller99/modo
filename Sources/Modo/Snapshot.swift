@@ -58,10 +58,10 @@ enum Snapshot {
         await store.startCleanAudit()
         await shot("7-disco-limpiar", WidgetPopoverView(kind: .disk, store: store, stats: stats))
         store.closeClean()
-        await shot("12-dashboard", PanelView(store: store, stats: stats, state: { let s = PanelState(); s.section = .dashboard; return s }()).frame(width: 880, height: 1500))
-        await shot("12b-dashboard-top", PanelView(store: store, stats: stats, state: { let s = PanelState(); s.section = .dashboard; return s }()).frame(width: 880, height: 440))
-        await shot("8-panel-widgets", PanelView(store: store, stats: stats, state: { let s = PanelState(); s.section = .widgets; return s }()).frame(width: 880, height: 640))
-        await shot("9-panel-modos", PanelView(store: store, stats: stats, state: { let s = PanelState(); s.section = .modos; return s }()).frame(width: 880, height: 640))
+        await shot("12-dashboard", PanelView(store: store, stats: stats, state: { let s = PanelState(); s.section = .dashboard; return s }()).frame(width: 1120, height: 1500))
+        await shot("12b-dashboard-top", PanelView(store: store, stats: stats, state: { let s = PanelState(); s.section = .dashboard; return s }()).frame(width: 1120, height: 440))
+        await shot("8-panel-widgets", PanelView(store: store, stats: stats, state: { let s = PanelState(); s.section = .widgets; return s }()).frame(width: 1120, height: 640))
+        await shot("9-panel-modos", PanelView(store: store, stats: stats, state: { let s = PanelState(); s.section = .modos; return s }()).frame(width: 1120, height: 640))
         // Generador de modos: guarda uno de prueba con las opciones nuevas (la prueba lo borra después)
         if ProcessInfo.processInfo.environment["MODO_SNAPSHOT_RENDER"] != nil {
             var d = ModoStore.Draft(); d.id = "zzprueba"; d.desc = "prueba"; d.muteSound = true
@@ -69,7 +69,7 @@ enum Snapshot {
             store.draft = d
             await store.saveDraft()
             if let p = store.profiles.first(where: { $0.id == "zzprueba" }) { await store.editProfile(p); print("leido:", store.draft?.muteSound ?? false, store.draft?.runOnStart ?? "-", "|", store.draft?.runOnLeave ?? "-") }
-            if let draft = store.draft { await shot("22-editor-avanzado", PanelView(store: store, stats: stats, state: { let s = PanelState(); s.section = .modos; return s }()).frame(width: 880, height: 900), wait: 1.2); _ = draft }
+            if let draft = store.draft { await shot("22-editor-avanzado", PanelView(store: store, stats: stats, state: { let s = PanelState(); s.section = .modos; return s }()).frame(width: 1120, height: 900), wait: 1.2); _ = draft }
         }
         // Borrar un modo de fábrica y recuperarlo (reversible: al final queda todo como estaba)
         if ProcessInfo.processInfo.environment["MODO_SNAPSHOT_DELETE"] != nil { await store.load() }
@@ -78,7 +78,7 @@ enum Snapshot {
             await store.editProfile(normal)
             await store.deleteMode()
             print("tras borrar:", store.profiles.map(\.id), "ocultos:", store.hasHiddenDefaults)
-            await shot("21-modos-sin-normal", PanelView(store: store, stats: stats, state: { let s = PanelState(); s.section = .modos; return s }()).frame(width: 880, height: 640), wait: 1.2)
+            await shot("21-modos-sin-normal", PanelView(store: store, stats: stats, state: { let s = PanelState(); s.section = .modos; return s }()).frame(width: 1120, height: 640), wait: 1.2)
             await store.recoverFactoryModes()
             print("tras recuperar:", store.profiles.map(\.id), "ocultos:", store.hasHiddenDefaults)
         }
@@ -108,7 +108,7 @@ enum Snapshot {
         let assistantState = PanelState(); assistantState.section = .asistente
         await assistantState.assistant.detect()
         assistantState.assistant.request = "un modo para grabar vídeo: deja solo OBS o el navegador y mantén el Mac despierto"
-        await shot("14-asistente", PanelView(store: store, stats: stats, state: assistantState).frame(width: 880, height: 900), wait: 1.5)
+        await shot("14-asistente", PanelView(store: store, stats: stats, state: assistantState).frame(width: 1120, height: 900), wait: 1.5)
         if ProcessInfo.processInfo.environment["MODO_SNAPSHOT_ASSISTANT"] != nil, assistantState.assistant.isReady(.claudeCode) {
             assistantState.assistant.provider = .claudeCode
             await store.loadServices()
@@ -116,18 +116,18 @@ enum Snapshot {
             for _ in 0..<90 where assistantState.assistant.phase == .working || (store.draft == nil && assistantState.assistant.phase == .idle) { try? await Task.sleep(for: .seconds(1)) }
             print("asistente:", assistantState.assistant.phase, store.draft?.id ?? "sin borrador", store.draft?.keep ?? "", "|", store.draft?.note ?? "")
             assistantState.section = .modos
-            await shot("15-asistente-borrador", PanelView(store: store, stats: stats, state: assistantState).frame(width: 880, height: 900), wait: 1.5)
+            await shot("15-asistente-borrador", PanelView(store: store, stats: stats, state: assistantState).frame(width: 1120, height: 900), wait: 1.5)
             store.cancelEditing()
             // Editar un modo que ya existe y pedir sugerencias (también real; no se guarda)
             assistantState.section = .asistente
             assistantState.assistant.target = "codemode"
             assistantState.assistant.request = ""
-            await shot("16-asistente-editar", PanelView(store: store, stats: stats, state: assistantState).frame(width: 880, height: 900), wait: 1.5)
+            await shot("16-asistente-editar", PanelView(store: store, stats: stats, state: assistantState).frame(width: 1120, height: 900), wait: 1.5)
             assistantState.assistant.propose(store: store, suggest: true) { assistantState.section = .modos }
             for _ in 0..<90 where assistantState.assistant.phase == .working || (store.draft == nil && assistantState.assistant.phase == .idle) { try? await Task.sleep(for: .seconds(1)) }
             print("edicion:", assistantState.assistant.phase, store.draft?.id ?? "sin borrador", "| keep:", store.draft?.keep ?? "", "| open:", store.draft?.open ?? "", "|", store.draft?.note ?? "")
             assistantState.section = .modos
-            await shot("17-asistente-sugerencias", PanelView(store: store, stats: stats, state: assistantState).frame(width: 880, height: 900), wait: 1.5)
+            await shot("17-asistente-sugerencias", PanelView(store: store, stats: stats, state: assistantState).frame(width: 1120, height: 900), wait: 1.5)
             store.cancelEditing()
             // Ideas de modos nuevos (real)
             assistantState.section = .asistente
@@ -136,10 +136,10 @@ enum Snapshot {
             assistantState.assistant.suggestIdeas(store: store)
             for _ in 0..<90 where assistantState.assistant.ideasLoading || assistantState.assistant.ideas.isEmpty && assistantState.assistant.phase == .idle { try? await Task.sleep(for: .seconds(1)) }
             print("ideas:", assistantState.assistant.phase, assistantState.assistant.ideas.map(\.title))
-            await shot("18-asistente-ideas", PanelView(store: store, stats: stats, state: assistantState).frame(width: 880, height: 900), wait: 1.5)
+            await shot("18-asistente-ideas", PanelView(store: store, stats: stats, state: assistantState).frame(width: 1120, height: 900), wait: 1.5)
         }
-        await shot("10-panel-apariencia", PanelView(store: store, stats: stats, state: { let s = PanelState(); s.section = .apariencia; return s }()).frame(width: 880, height: 640))
-        await shot("11-panel-permisos", PanelView(store: store, stats: stats, state: { let s = PanelState(); s.section = .permisos; return s }()).frame(width: 880, height: 700))
+        await shot("10-panel-apariencia", PanelView(store: store, stats: stats, state: { let s = PanelState(); s.section = .apariencia; return s }()).frame(width: 1120, height: 640))
+        await shot("11-panel-permisos", PanelView(store: store, stats: stats, state: { let s = PanelState(); s.section = .permisos; return s }()).frame(width: 1120, height: 700))
         NSApp.terminate(nil)
     }
 }

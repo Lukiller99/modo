@@ -19,6 +19,17 @@ enum PanelSection: String, CaseIterable, Identifiable {
         case .general: "General"
         }
     }
+    var subtitle: String {
+        switch self {
+        case .dashboard: "Tu Mac, en vivo"
+        case .widgets: "Los íconos de la barra de menú"
+        case .modos: "Crea, edita y ordena lo que hace cada modo"
+        case .asistente: "Crea y mejora modos con inteligencia artificial"
+        case .apariencia: "Tema y color de acento"
+        case .permisos: "Lo que Modo necesita de macOS"
+        case .general: "Arranque, carpetas y datos de la app"
+        }
+    }
     var icon: String {
         switch self {
         case .dashboard: "gauge.with.dots.needle.67percent"
@@ -30,6 +41,23 @@ enum PanelSection: String, CaseIterable, Identifiable {
         case .general: "gearshape.fill"
         }
     }
+    var tint: Color {
+        switch self {
+        case .dashboard: Theme.cpu
+        case .widgets: Theme.disk
+        case .modos: Theme.accent
+        case .asistente: Theme.gpu
+        case .apariencia: Theme.temp
+        case .permisos: Theme.good
+        case .general: Color(white: 0.5)
+        }
+    }
+    /// Las secciones, agrupadas como en la barra lateral
+    static let groups: [(title: String, items: [PanelSection])] = [
+        ("Sistema", [.dashboard, .widgets]),
+        ("Modos", [.modos, .asistente]),
+        ("Ajustes", [.apariencia, .permisos, .general]),
+    ]
 }
 
 @MainActor
@@ -70,11 +98,13 @@ final class PanelController: NSObject, NSWindowDelegate {
             w.title = "Modo"
             w.titlebarAppearsTransparent = true
             w.titleVisibility = .hidden
-            w.setContentSize(NSSize(width: 880, height: 640))
-            w.minSize = NSSize(width: 780, height: 560)
+            w.setContentSize(NSSize(width: 1120, height: 740))
+            w.minSize = NSSize(width: 900, height: 600)
             w.isReleasedWhenClosed = false
             w.delegate = self
-            w.center()
+            // Recuerda el tamaño y la posición; la primera vez se centra
+            if !w.setFrameUsingName("ModoPanel") { w.center() }
+            w.setFrameAutosaveName("ModoPanel")
             window = w
         }
         NSApp.setActivationPolicy(.regular)
@@ -101,15 +131,23 @@ struct PanelView: View {
         HStack(spacing: 0) {
             sidebar
             Divider()
-            detail
+            VStack(spacing: 0) {
+                topBar
+                Divider()
+                detail.frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            .background(Color(nsColor: .windowBackgroundColor))
         }
-        .frame(minWidth: 780, minHeight: 560)
+        .frame(minWidth: 900, minHeight: 600)
+        .background(shortcuts)
         .tint(Theme.accent)
         .id(settings.accent)        // al cambiar el color, se redibuja todo
     }
 
+    // MARK: Barra lateral
+
     private var sidebar: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
                 ModoLogo(size: 30)
                 VStack(alignment: .leading, spacing: 0) {
@@ -117,26 +155,69 @@ struct PanelView: View {
                     Text("Panel de control").font(.caption).foregroundStyle(.secondary)
                 }
             }
-            .padding(.horizontal, 8).padding(.bottom, 14)
-            ForEach(PanelSection.allCases) { section in
-                let selected = state.section == section
-                Button { state.section = section } label: {
-                    Label { Text(section.title).font(.callout.weight(selected ? .semibold : .regular)) } icon: {
-                        Image(systemName: section.icon).font(.system(size: 13)).frame(width: 18)
+            .padding(.horizontal, 10).padding(.top, 44).padding(.bottom, 18)
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    ForEach(PanelSection.groups, id: \.title) { group in
+                        VStack(alignment: .leading, spacing: 2) {
+                            SectionLabel(group.title).padding(.horizontal, 10).padding(.bottom, 4)
+                            ForEach(group.items) { section in
+                                SidebarRow(section: section, selected: state.section == section, badge: badge(for: section)) { state.section = section }
+                            }
+                        }
                     }
-                    .foregroundStyle(selected ? Theme.accent : Color.primary)
-                    .padding(.horizontal, 10).padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading)
-                    .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(selected ? Theme.accent.opacity(0.14) : Color.clear))
-                    .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
             }
-            Spacer()
-            Text("Modo 0.1").font(.caption).foregroundStyle(.tertiary).padding(.horizontal, 8)
+            .scrollIndicators(.hidden)
+
+            Spacer(minLength: 8)
+            footer
         }
-        .padding(.top, 38).padding(.horizontal, 12).padding(.bottom, 14)
-        .frame(width: 210)
-        .background(Color.primary.opacity(0.035))
+        .padding(.horizontal, 10).padding(.bottom, 12)
+        .frame(width: 224)
+        .background(Color.primary.opacity(0.04))
+    }
+
+    private func badge(for section: PanelSection) -> String? {
+        section == .modos && !store.profiles.isEmpty ? "\(store.profiles.count)" : nil
+    }
+
+    /// Abajo: el modo activo y la versión
+    private var footer: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Divider()
+            StatusPill(text: store.current.map { "Activo: \(ModeStyle.pretty($0))" } ?? "Sin modo activo", active: store.current != nil)
+            Text("Modo \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.1")")
+                .font(.caption).foregroundStyle(.tertiary)
+        }
+        .padding(.horizontal, 4)
+    }
+
+    // MARK: Barra superior
+
+    private var topBar: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(state.section.title).font(.system(size: 17, weight: .semibold))
+                Text(state.section.subtitle).font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 12)
+            switch state.section {
+            case .dashboard:
+                HStack(spacing: 6) {
+                    Circle().fill(Theme.good).frame(width: 7, height: 7)
+                    Text("En vivo").font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                }
+            case .modos:
+                Button { store.newProfile() } label: { Label("Nuevo modo", systemImage: "plus") }
+                    .buttonStyle(SoftButtonStyle(tint: Theme.accent))
+            default:
+                EmptyView()
+            }
+        }
+        .padding(.horizontal, 24).padding(.top, 8)
+        .frame(height: 56)
     }
 
     @ViewBuilder
@@ -151,35 +232,67 @@ struct PanelView: View {
         case .general:    GeneralPane(store: store)
         }
     }
+
+    /// ⌘1…⌘7 cambian de sección; ⌘N crea un modo
+    private var shortcuts: some View {
+        ZStack {
+            ForEach(Array(PanelSection.allCases.enumerated()), id: \.element) { index, section in
+                Button("") { state.section = section }
+                    .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: .command)
+            }
+            Button("") { state.section = .modos; store.newProfile() }
+                .keyboardShortcut("n", modifiers: .command)
+        }
+        .opacity(0).allowsHitTesting(false).accessibilityHidden(true)
+    }
+}
+
+/// Una fila de la barra lateral: ícono de color, nombre y (si hace falta) un contador
+private struct SidebarRow: View {
+    let section: PanelSection
+    let selected: Bool
+    var badge: String?
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 9) {
+                Image(systemName: section.icon).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(.white)
+                    .frame(width: 22, height: 22)
+                    .background(LinearGradient(colors: [section.tint.opacity(0.78), section.tint], startPoint: .top, endPoint: .bottom),
+                                in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                Text(section.title).font(.callout.weight(selected ? .semibold : .regular))
+                Spacer(minLength: 4)
+                if let badge {
+                    Text(badge).font(.caption2.weight(.semibold)).monospacedDigit().foregroundStyle(.secondary)
+                        .padding(.horizontal, 6).padding(.vertical, 1)
+                        .background(Capsule().fill(Color.primary.opacity(0.08)))
+                }
+            }
+            .foregroundStyle(Color.primary)
+            .padding(.horizontal, 8).padding(.vertical, 5).frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(selected ? Theme.accent.opacity(0.16) : hovering ? Color.primary.opacity(0.06) : Color.clear))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+    }
 }
 
 // MARK: - Piezas comunes del panel
 
-private struct PaneHeader: View {
-    let title: String
-    let subtitle: String
-    var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(title).font(.system(size: 24, weight: .bold))
-            Text(subtitle).font(.callout).foregroundStyle(.secondary)
-        }
-    }
-}
-
-/// Un panel con desplazamiento y ancho cómodo de lectura
+/// Un panel con desplazamiento: la columna se centra y no pasa de un ancho cómodo de lectura
 private struct PaneScroll<Content: View>: View {
-    let title: String
-    let subtitle: String
+    var width: CGFloat = 700
     @ViewBuilder let content: Content
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                PaneHeader(title: title, subtitle: subtitle)
-                content
-            }
-            .frame(maxWidth: 600, alignment: .leading)
-            .padding(.top, 38).padding([.horizontal, .bottom], 28)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: 20) { content }
+                .frame(maxWidth: width, alignment: .leading)
+                .padding(.vertical, 24).padding(.horizontal, 32)
+                .frame(maxWidth: .infinity)
         }
     }
 }
@@ -210,7 +323,7 @@ private struct AssistantPane: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                PaneHeader(title: "Asistente", subtitle: "Cuéntale qué quieres y te prepara un modo. Tú lo revisas antes de guardarlo.")
+                Text("Cuéntale qué quieres y te prepara un modo. Tú lo revisas antes de guardarlo.").font(.callout).foregroundStyle(.secondary)
                 requestCard
                 VStack(alignment: .leading, spacing: 8) {
                     SectionLabel("Con qué piensa")
@@ -223,8 +336,9 @@ private struct AssistantPane: View {
                     Text("Todo se queda en tu Mac.").font(.caption).foregroundStyle(.secondary)
                 }
             }
-            .padding(.top, 38).padding([.horizontal, .bottom], 28)
-            .frame(maxWidth: 620, alignment: .leading)
+            .frame(maxWidth: 720, alignment: .leading)
+            .padding(.vertical, 24).padding(.horizontal, 32)
+            .frame(maxWidth: .infinity)
         }
         .task { await assistant.detect(); await store.loadServices() }
     }
@@ -382,9 +496,8 @@ private struct ModesPane: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            PaneHeader(title: "Modos", subtitle: "Crea, edita y ordena lo que hace cada modo.")
             HStack(alignment: .top, spacing: 20) {
-                list.frame(width: 230)
+                list.frame(width: 240)
                 Group {
                     if store.draft != nil {
                         ProfileEditor(store: store)
@@ -392,7 +505,7 @@ private struct ModesPane: View {
                         VStack(spacing: 10) {
                             Image(systemName: "slider.horizontal.3").font(.system(size: 30)).foregroundStyle(.tertiary)
                             Text("Elige un modo para editarlo").font(.callout).foregroundStyle(.secondary)
-                            Text("o crea uno nuevo con el botón de la izquierda.").font(.caption).foregroundStyle(.tertiary)
+                            Text("o crea uno nuevo con «Nuevo modo» (arriba a la derecha, o ⌘N).").font(.caption).foregroundStyle(.tertiary)
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .background(RoundedRectangle(cornerRadius: Theme.corner, style: .continuous).strokeBorder(Color.primary.opacity(0.08), style: StrokeStyle(lineWidth: 1, dash: [5, 4])))
@@ -401,7 +514,9 @@ private struct ModesPane: View {
                 .frame(maxWidth: .infinity)
             }
         }
-        .padding(.top, 38).padding([.horizontal, .bottom], 28)
+        .frame(maxWidth: 1180)
+        .padding(24)
+        .frame(maxWidth: .infinity)
         .task { await store.loadServices() }
     }
 
@@ -410,8 +525,6 @@ private struct ModesPane: View {
             ScrollView {
                 VStack(spacing: 6) { ForEach(store.profiles) { row($0) } }
             }
-            Button { store.newProfile() } label: { Label("Nuevo modo", systemImage: "plus") }
-                .buttonStyle(PrimaryButtonStyle())
             if store.hasHiddenDefaults {
                 Button { Task { await store.recoverFactoryModes() } } label: { Label("Recuperar los de fábrica", systemImage: "arrow.uturn.backward") }
                     .buttonStyle(SoftButtonStyle(fill: true))
@@ -466,7 +579,7 @@ private struct WidgetsPane: View {
     }
 
     var body: some View {
-        PaneScroll(title: "Widgets", subtitle: "Cada widget es un ícono de la barra de menú con su propio panel. Actívalos, quítalos o cámbialos de lugar.") {
+        PaneScroll {
             VStack(alignment: .leading, spacing: 8) {
                 SectionLabel("Vista previa de la barra")
                 ZStack {
@@ -553,7 +666,7 @@ private struct AppearancePane: View {
     private let settings = AppSettings.shared
 
     var body: some View {
-        PaneScroll(title: "Apariencia", subtitle: "Cómo se ve Modo: tema y color de acento.") {
+        PaneScroll {
             VStack(alignment: .leading, spacing: 8) {
                 SectionLabel("Tema")
                 SettingRow(title: "Claro u oscuro", detail: "Automático sigue el modo de tu Mac.") {
@@ -603,7 +716,7 @@ private struct PermissionsPane: View {
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        PaneScroll(title: "Permisos", subtitle: "Lo que Modo necesita de macOS.") {
+        PaneScroll {
             VStack(alignment: .leading, spacing: 8) {
                 SectionLabel("Necesarios")
                 PermissionCard(
@@ -721,7 +834,7 @@ private struct GeneralPane: View {
     @State private var launch: Bool?
 
     var body: some View {
-        PaneScroll(title: "General", subtitle: "Arranque, carpetas y datos de la app.") {
+        PaneScroll {
             VStack(alignment: .leading, spacing: 8) {
                 SectionLabel("Arranque")
                 SettingRow(title: "Abrir Modo al encender el Mac", detail: "Así el icono y el monitor ya están en la barra al iniciar sesión.") {
