@@ -10,24 +10,24 @@ enum PanelSection: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .dashboard: "Dashboard"
-        case .widgets: "Widgets"
-        case .modos: "Modos"
-        case .asistente: "Asistente"
-        case .apariencia: "Apariencia"
-        case .permisos: "Permisos"
-        case .general: "General"
+        case .dashboard: L("Dashboard")
+        case .widgets: L("Widgets")
+        case .modos: L("Modos")
+        case .asistente: L("Asistente")
+        case .apariencia: L("Apariencia")
+        case .permisos: L("Permisos")
+        case .general: L("General")
         }
     }
     var subtitle: String {
         switch self {
-        case .dashboard: "Tu Mac, en vivo"
-        case .widgets: "Los íconos de la barra de menú"
-        case .modos: "Crea, edita y ordena lo que hace cada modo"
-        case .asistente: "Crea y mejora modos con inteligencia artificial"
-        case .apariencia: "Tema, color y estilo de los widgets"
-        case .permisos: "Lo que Modo necesita de macOS"
-        case .general: "Arranque, carpetas y datos de la app"
+        case .dashboard: L("Tu Mac, en vivo")
+        case .widgets: L("Los íconos de la barra de menú")
+        case .modos: L("Crea, edita y ordena lo que hace cada modo")
+        case .asistente: L("Crea y mejora modos con inteligencia artificial")
+        case .apariencia: L("Tema, color y estilo de los widgets")
+        case .permisos: L("Lo que Modo necesita de macOS")
+        case .general: L("Arranque, carpetas y datos de la app")
         }
     }
     var icon: String {
@@ -54,9 +54,9 @@ enum PanelSection: String, CaseIterable, Identifiable {
     }
     /// Las secciones, agrupadas como en la barra lateral
     static let groups: [(title: String, items: [PanelSection])] = [
-        ("Sistema", [.dashboard, .widgets]),
-        ("Modos", [.modos, .asistente]),
-        ("Ajustes", [.apariencia, .permisos, .general]),
+        (L("Sistema"), [.dashboard, .widgets]),
+        (L("Modos"), [.modos, .asistente]),
+        (L("Ajustes"), [.apariencia, .permisos, .general]),
     ]
 }
 
@@ -152,7 +152,7 @@ struct PanelView: View {
                 ModoLogo(size: 30)
                 VStack(alignment: .leading, spacing: 0) {
                     Text("Modo").font(.headline)
-                    Text("Panel de control").font(.caption).foregroundStyle(.secondary)
+                    Text(L("Panel de control")).font(.caption).foregroundStyle(.secondary)
                 }
             }
             .padding(.horizontal, 10).padding(.top, 44).padding(.bottom, 18)
@@ -187,7 +187,7 @@ struct PanelView: View {
     private var footer: some View {
         VStack(alignment: .leading, spacing: 8) {
             Divider()
-            StatusPill(text: store.current.map { "Activo: \(ModeStyle.pretty($0))" } ?? "Sin modo activo", active: store.current != nil)
+            StatusPill(text: store.current.map { L("Activo: %@", ModeStyle.pretty($0)) } ?? L("Sin modo activo"), active: store.current != nil)
             Text("Modo \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.1")")
                 .font(.caption).foregroundStyle(.tertiary)
         }
@@ -207,10 +207,10 @@ struct PanelView: View {
             case .dashboard:
                 HStack(spacing: 6) {
                     Circle().fill(Theme.good).frame(width: 7, height: 7)
-                    Text("En vivo").font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                    Text(L("En vivo")).font(.caption.weight(.medium)).foregroundStyle(.secondary)
                 }
             case .modos:
-                Button { store.newProfile() } label: { Label("Nuevo modo", systemImage: "plus") }
+                Button { store.newProfile() } label: { Label(L("Nuevo modo"), systemImage: "plus") }
                     .buttonStyle(SoftButtonStyle(tint: Theme.accent))
             default:
                 EmptyView()
@@ -323,17 +323,17 @@ private struct AssistantPane: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Text("Cuéntale qué quieres y te prepara un modo. Tú lo revisas antes de guardarlo.").font(.callout).foregroundStyle(.secondary)
+                Text(L("Cuéntale qué quieres y te prepara un modo. Tú lo revisas antes de guardarlo.")).font(.callout).foregroundStyle(.secondary)
                 requestCard
                 VStack(alignment: .leading, spacing: 8) {
-                    SectionLabel("Con qué piensa")
+                    SectionLabel(L("Con qué piensa"))
                     VStack(spacing: 8) { ForEach(AssistantProvider.allCases) { providerRow($0) } }
                 }
                 if assistant.provider.leavesMac {
-                    Text("Se envía tu petición, la lista de apps instaladas, los nombres de tus servicios y de tus modos a \(assistant.provider.title.components(separatedBy: " (").first ?? ""). Nada más.")
+                    Text(L("Se envía tu petición, la lista de apps instaladas, los nombres de tus servicios y de tus modos a %@. Nada más.", assistant.provider.title.components(separatedBy: " (").first ?? ""))
                         .font(.caption).foregroundStyle(.secondary)
                 } else {
-                    Text("Todo se queda en tu Mac.").font(.caption).foregroundStyle(.secondary)
+                    Text(L("Todo se queda en tu Mac.")).font(.caption).foregroundStyle(.secondary)
                 }
             }
             .frame(maxWidth: 720, alignment: .leading)
@@ -351,8 +351,8 @@ private struct AssistantPane: View {
             // ¿Modo nuevo o uno que ya existe?
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 6) {
-                    targetButton("Modo nuevo", symbol: "plus", selected: !editing) { assistant.target = nil }
-                    targetButton("Editar uno", symbol: "slider.horizontal.3", selected: editing) { assistant.target = assistant.target ?? store.profiles.first?.id }
+                    targetButton(L("Modo nuevo"), symbol: "plus", selected: !editing) { assistant.target = nil }
+                    targetButton(L("Editar uno"), symbol: "slider.horizontal.3", selected: editing) { assistant.target = assistant.target ?? store.profiles.first?.id }
                 }
                 if editing {
                     ScrollView(.horizontal, showsIndicators: false) {
@@ -369,13 +369,13 @@ private struct AssistantPane: View {
                     }
                 }
             }
-            TextField(editing ? "Qué quieres cambiar. Ej.: añade Spotify y no cierres el navegador" : "Ej.: un modo para grabar vídeo: cierra lo que no uso y deja solo OBS y el navegador",
+            TextField(editing ? L("Qué quieres cambiar. Ej.: añade Spotify y no cierres el navegador") : L("Ej.: un modo para grabar vídeo: cierra lo que no uso y deja solo OBS y el navegador"),
                       text: $assistant.request, axis: .vertical)
                 .textFieldStyle(.plain).font(.callout).lineLimit(3...6)
                 .padding(10).background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.primary.opacity(0.07)))
             if !editing, !assistant.ideas.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Ideas").font(.caption).foregroundStyle(.secondary)
+                    Text(L("Ideas")).font(.caption).foregroundStyle(.secondary)
                     ForEach(assistant.ideas) { idea in
                         Button { assistant.request = idea.prompt } label: {
                             HStack(spacing: 8) {
@@ -395,22 +395,22 @@ private struct AssistantPane: View {
             }
             HStack(spacing: 10) {
                 switch assistant.phase {
-                case .working: ProgressView().controlSize(.small); Text(editing ? "Preparando los cambios…" : "Preparando el borrador…").font(.callout).foregroundStyle(.secondary)
+                case .working: ProgressView().controlSize(.small); Text(editing ? L("Preparando los cambios…") : L("Preparando el borrador…")).font(.callout).foregroundStyle(.secondary)
                 case .failed(let message): Label(message, systemImage: "exclamationmark.triangle.fill").font(.caption).foregroundStyle(Theme.bad).fixedSize(horizontal: false, vertical: true)
                 case .idle: if let why = assistant.missing(assistant.provider) { Text(why).font(.caption).foregroundStyle(.secondary) }
                 }
                 Spacer(minLength: 8)
                 if editing {
-                    Button { assistant.propose(store: store, suggest: true, onDraft: showDraft) } label: { Label("Sugerir mejoras", systemImage: "lightbulb") }
+                    Button { assistant.propose(store: store, suggest: true, onDraft: showDraft) } label: { Label(L("Sugerir mejoras"), systemImage: "lightbulb") }
                         .buttonStyle(SoftButtonStyle(fill: true)).disabled(blocked)
-                    Button { assistant.propose(store: store, onDraft: showDraft) } label: { Label("Hacer el cambio", systemImage: "wand.and.stars") }
+                    Button { assistant.propose(store: store, onDraft: showDraft) } label: { Label(L("Hacer el cambio"), systemImage: "wand.and.stars") }
                         .buttonStyle(PrimaryButtonStyle()).disabled(empty || blocked)
                 } else {
                     Button { assistant.suggestIdeas(store: store) } label: {
-                        if assistant.ideasLoading { ProgressView().controlSize(.small) } else { Label("Ideas", systemImage: "lightbulb") }
+                        if assistant.ideasLoading { ProgressView().controlSize(.small) } else { Label(L("Ideas"), systemImage: "lightbulb") }
                     }
                     .buttonStyle(SoftButtonStyle(fill: true)).disabled(blocked || assistant.ideasLoading)
-                    Button { assistant.propose(store: store, onDraft: showDraft) } label: { Label("Crear borrador", systemImage: "wand.and.stars") }
+                    Button { assistant.propose(store: store, onDraft: showDraft) } label: { Label(L("Crear borrador"), systemImage: "wand.and.stars") }
                         .buttonStyle(PrimaryButtonStyle()).disabled(empty || blocked)
                 }
             }
@@ -439,7 +439,7 @@ private struct AssistantPane: View {
                         Text(p.how).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 6)
-                    if assistant.detected { Chip(text: ready ? "Listo" : "Sin conectar", tint: ready ? Theme.good : Color.secondary) }
+                    if assistant.detected { Chip(text: ready ? L("Listo") : L("Sin conectar"), tint: ready ? Theme.good : Color.secondary) }
                     Image(systemName: selected ? "checkmark.circle.fill" : "circle").foregroundStyle(selected ? Theme.accent : Color.secondary.opacity(0.5))
                 }
                 .contentShape(Rectangle())
@@ -456,18 +456,18 @@ private struct AssistantPane: View {
         if p.needsKey {
             VStack(alignment: .leading, spacing: 8) {
                 if assistant.keySaved.contains(p) {
-                    HStack { Label("Clave guardada en el Llavero de macOS", systemImage: "lock.fill").font(.caption).foregroundStyle(.secondary); Spacer()
-                        Button("Quitar") { assistant.removeKey(p) }.buttonStyle(SoftButtonStyle(tint: Theme.bad)) }
+                    HStack { Label(L("Clave guardada en el Llavero de macOS"), systemImage: "lock.fill").font(.caption).foregroundStyle(.secondary); Spacer()
+                        Button(L("Quitar")) { assistant.removeKey(p) }.buttonStyle(SoftButtonStyle(tint: Theme.bad)) }
                 } else {
                     HStack(spacing: 6) {
-                        SecureField("Pega tu clave de API", text: Binding(get: { assistant.keyDraft[p] ?? "" }, set: { assistant.keyDraft[p] = $0 }))
+                        SecureField(L("Pega tu clave de API"), text: Binding(get: { assistant.keyDraft[p] ?? "" }, set: { assistant.keyDraft[p] = $0 }))
                             .textFieldStyle(.plain).font(.callout).padding(.horizontal, 10).padding(.vertical, 7)
                             .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.primary.opacity(0.07)))
-                        Button("Guardar") { assistant.saveKey(p) }.buttonStyle(PrimaryButtonStyle()).disabled((assistant.keyDraft[p] ?? "").isEmpty)
+                        Button(L("Guardar")) { assistant.saveKey(p) }.buttonStyle(PrimaryButtonStyle()).disabled((assistant.keyDraft[p] ?? "").isEmpty)
                     }
                 }
                 HStack(spacing: 8) {
-                    Text("Modelo").font(.caption).foregroundStyle(.secondary)
+                    Text(L("Modelo")).font(.caption).foregroundStyle(.secondary)
                     TextField(p.defaultModel, text: Binding(get: { assistant.models[p] ?? "" }, set: { assistant.models[p] = $0 }))
                         .textFieldStyle(.plain).font(.callout).padding(.horizontal, 10).padding(.vertical, 6)
                         .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.primary.opacity(0.07)))
@@ -475,7 +475,7 @@ private struct AssistantPane: View {
             }
         } else if p == .ollama, !assistant.localModels.isEmpty {
             HStack(spacing: 8) {
-                Text("Modelo").font(.caption).foregroundStyle(.secondary)
+                Text(L("Modelo")).font(.caption).foregroundStyle(.secondary)
                 Picker("", selection: Binding(get: { assistant.models[p] ?? "" }, set: { assistant.models[p] = $0 })) {
                     ForEach(assistant.localModels, id: \.self) { Text($0).tag($0) }
                 }.labelsHidden().fixedSize()
@@ -504,8 +504,8 @@ private struct ModesPane: View {
                     } else {
                         VStack(spacing: 10) {
                             Image(systemName: "slider.horizontal.3").font(.system(size: 30)).foregroundStyle(.tertiary)
-                            Text("Elige un modo para editarlo").font(.callout).foregroundStyle(.secondary)
-                            Text("o crea uno nuevo con «Nuevo modo» (arriba a la derecha, o ⌘N).").font(.caption).foregroundStyle(.tertiary)
+                            Text(L("Elige un modo para editarlo")).font(.callout).foregroundStyle(.secondary)
+                            Text(L("o crea uno nuevo con «Nuevo modo» (arriba a la derecha, o ⌘N).")).font(.caption).foregroundStyle(.tertiary)
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .background(RoundedRectangle(cornerRadius: Theme.corner, style: .continuous).strokeBorder(Color.primary.opacity(0.08), style: StrokeStyle(lineWidth: 1, dash: [5, 4])))
@@ -526,10 +526,10 @@ private struct ModesPane: View {
                 VStack(spacing: 6) { ForEach(store.profiles) { row($0) } }
             }
             if store.hasHiddenDefaults {
-                Button { Task { await store.recoverFactoryModes() } } label: { Label("Recuperar los de fábrica", systemImage: "arrow.uturn.backward") }
+                Button { Task { await store.recoverFactoryModes() } } label: { Label(L("Recuperar los de fábrica"), systemImage: "arrow.uturn.backward") }
                     .buttonStyle(SoftButtonStyle(fill: true))
             }
-            Button { store.revealFolder() } label: { Label("Mostrar la carpeta", systemImage: "folder") }
+            Button { store.revealFolder() } label: { Label(L("Mostrar la carpeta"), systemImage: "folder") }
                 .buttonStyle(SoftButtonStyle(fill: true))
         }
     }
@@ -542,7 +542,7 @@ private struct ModesPane: View {
                 IconBadge(symbol: style.icon, tint: style.tint, size: 30)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(ModeStyle.pretty(profile.id)).font(.callout.weight(.semibold))
-                    Text(store.current == profile.id ? "Activo" : "Inactivo")
+                    Text(store.current == profile.id ? L("Activo") : L("Inactivo"))
                         .font(.caption2).foregroundStyle(store.current == profile.id ? Theme.good : Color.secondary)
                 }
                 Spacer(minLength: 0)
@@ -554,8 +554,8 @@ private struct ModesPane: View {
         }
         .buttonStyle(.plain)
         .contextMenu {
-            if !profile.custom || profile.modifiesDefault { Button("Duplicar como modo nuevo", systemImage: "plus.square.on.square") { Task { await store.editProfile(profile, duplicate: true) } } }
-            Button("Editar como texto", systemImage: "doc.text") { store.edit(profile.id) }
+            if !profile.custom || profile.modifiesDefault { Button(L("Duplicar como modo nuevo"), systemImage: "plus.square.on.square") { Task { await store.editProfile(profile, duplicate: true) } } }
+            Button(L("Editar como texto"), systemImage: "doc.text") { store.edit(profile.id) }
         }
     }
 }
@@ -582,7 +582,7 @@ private struct WidgetsPane: View {
         PaneScroll {
             WidgetBarPreview(stats: stats)
             VStack(alignment: .leading, spacing: 8) {
-                SectionLabel("Widgets · de izquierda a derecha")
+                SectionLabel(L("Widgets · de izquierda a derecha"))
                 VStack(spacing: 0) {
                     ForEach(Array(stats.order.enumerated()), id: \.element) { index, kind in
                         if index > 0 { Divider().padding(.leading, 56) }
@@ -591,8 +591,8 @@ private struct WidgetsPane: View {
                 }.card(padding: 6)
             }
             VStack(alignment: .leading, spacing: 8) {
-                SectionLabel("Actualización")
-                SettingRow(title: "Actualizar cada", detail: "Más seguido gasta un poco más de batería.") {
+                SectionLabel(L("Actualización"))
+                SettingRow(title: L("Actualizar cada"), detail: L("Más seguido gasta un poco más de batería.")) {
                     Picker("", selection: Binding(get: { settings.statsInterval }, set: { settings.setStatsInterval($0) })) {
                         ForEach([1.0, 2.0, 5.0, 10.0], id: \.self) { Text("\($0 == $0.rounded() ? "\(Int($0))" : "\($0)") s").tag($0) }
                     }.labelsHidden().pickerStyle(.segmented).frame(width: 190)
@@ -612,14 +612,14 @@ private struct WidgetsPane: View {
                 }
                 Spacer(minLength: 8)
                 Button { stats.move(kind, by: -1) } label: { Image(systemName: "chevron.up") }
-                    .buttonStyle(.plain).foregroundStyle(.secondary).disabled(index == 0).help("Mover a la izquierda")
+                    .buttonStyle(.plain).foregroundStyle(.secondary).disabled(index == 0).help(L("Mover a la izquierda"))
                 Button { stats.move(kind, by: 1) } label: { Image(systemName: "chevron.down") }
-                    .buttonStyle(.plain).foregroundStyle(.secondary).disabled(index == stats.order.count - 1).help("Mover a la derecha")
+                    .buttonStyle(.plain).foregroundStyle(.secondary).disabled(index == stats.order.count - 1).help(L("Mover a la derecha"))
                 Toggle("", isOn: Binding(get: { stats.isEnabled(kind) }, set: { stats.setEnabled(kind, $0) })).labelsHidden().toggleStyle(.switch)
             }
             if kind == .modes && stats.isEnabled(.modes) {
                 Toggle(isOn: Binding(get: { settings.showModeName }, set: { settings.setShowModeName($0) })) {
-                    Text("Mostrar el nombre del modo activo junto al rayo").font(.caption)
+                    Text(L("Mostrar el nombre del modo activo junto al rayo")).font(.caption)
                 }.toggleStyle(.checkbox).padding(.leading, 46)
             }
         }
@@ -636,15 +636,15 @@ private struct AppearancePane: View {
     var body: some View {
         PaneScroll {
             VStack(alignment: .leading, spacing: 8) {
-                SectionLabel("Tema")
-                SettingRow(title: "Claro u oscuro", detail: "Automático sigue el modo de tu Mac.") {
+                SectionLabel(L("Tema"))
+                SettingRow(title: L("Claro u oscuro"), detail: L("Automático sigue el modo de tu Mac.")) {
                     Picker("", selection: Binding(get: { settings.appearance }, set: { settings.setAppearance($0) })) {
                         ForEach(AppearanceChoice.allCases) { Text($0.title).tag($0) }
                     }.labelsHidden().pickerStyle(.segmented).frame(width: 240)
                 }.card()
             }
             VStack(alignment: .leading, spacing: 8) {
-                SectionLabel("Color de acento")
+                SectionLabel(L("Color de acento"))
                 HStack(spacing: 16) {
                     ForEach(AccentChoice.allCases) { choice in
                         let selected = settings.accent == choice
@@ -663,34 +663,34 @@ private struct AppearancePane: View {
                 }.padding(.vertical, 4).card()
             }
             VStack(alignment: .leading, spacing: 12) {
-                SectionLabel("Widgets de la barra de menú")
+                SectionLabel(L("Widgets de la barra de menú"))
                 WidgetBarPreview(stats: stats, showTitle: false)
                 VStack(alignment: .leading, spacing: 14) {
-                    SettingRow(title: "Diseño", detail: "Apilado: nombre arriba y valor abajo. Compacto: una sola línea.") {
+                    SettingRow(title: L("Diseño"), detail: L("Apilado: nombre arriba y valor abajo. Compacto: una sola línea.")) {
                         Picker("", selection: Binding(get: { settings.statsStyle }, set: { settings.setStatsStyle($0) })) {
                             ForEach(StatsStyle.allCases) { Text($0.title).tag($0) }
                         }.labelsHidden().pickerStyle(.segmented).frame(width: 190)
                     }
                     Divider()
-                    SettingRow(title: "Espacio entre widgets", detail: "Más amplio se ve menos apretado en la barra.") {
+                    SettingRow(title: L("Espacio entre widgets"), detail: L("Más amplio se ve menos apretado en la barra.")) {
                         Picker("", selection: Binding(get: { settings.statsSpacing }, set: { settings.setStatsSpacing($0) })) {
                             ForEach(StatsSpacing.allCases) { Text($0.title).tag($0) }
                         }.labelsHidden().pickerStyle(.segmented).frame(width: 190)
                     }
                     Divider()
-                    SettingRow(title: "Color de los números", detail: "Automático se adapta a la barra. «Según la carga» pasa de verde a ámbar y rojo; «Por dato» da un color a cada widget.") {
+                    SettingRow(title: L("Color de los números"), detail: L("Automático se adapta a la barra. «Según la carga» pasa de verde a ámbar y rojo; «Por dato» da un color a cada widget.")) {
                         Picker("", selection: Binding(get: { settings.statsColor }, set: { settings.setStatsColor($0) })) {
                             ForEach(StatsColor.allCases) { Text($0.title).tag($0) }
                         }.labelsHidden().pickerStyle(.menu).frame(width: 190)
                     }
                     Divider()
-                    SettingRow(title: "Tipografía") {
+                    SettingRow(title: L("Tipografía")) {
                         Picker("", selection: Binding(get: { settings.statsFont }, set: { settings.setStatsFont($0) })) {
                             ForEach(StatsFont.allCases) { Text($0.title).tag($0) }
                         }.labelsHidden().pickerStyle(.menu).frame(width: 190)
                     }
                     Divider()
-                    SettingRow(title: "Tamaño") {
+                    SettingRow(title: L("Tamaño")) {
                         Picker("", selection: Binding(get: { settings.statsSize }, set: { settings.setStatsSize($0) })) {
                             ForEach(StatsSize.allCases) { Text($0.title).tag($0) }
                         }.labelsHidden().pickerStyle(.segmented).frame(width: 190)
@@ -699,9 +699,9 @@ private struct AppearancePane: View {
                 let shown = stats.active.filter { $0 != .modes }
                 if !shown.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
-                        SectionLabel("Color de cada widget")
+                        SectionLabel(L("Color de cada widget"))
                         VStack(alignment: .leading, spacing: 12) {
-                            Text("Elige un color solo para ese widget. «Como el resto» sigue el ajuste de arriba.").font(.caption).foregroundStyle(.secondary)
+                            Text(L("Elige un color solo para ese widget. «Como el resto» sigue el ajuste de arriba.")).font(.caption).foregroundStyle(.secondary)
                             ForEach(shown) { kind in
                                 HStack(spacing: 12) {
                                     Text(kind.title).font(.callout.weight(.medium)).frame(width: 110, alignment: .leading)
@@ -758,11 +758,11 @@ private struct WidgetBarPreview: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if showTitle { SectionLabel("Vista previa de la barra") }
+            if showTitle { SectionLabel(L("Vista previa de la barra")) }
             ZStack {
                 RoundedRectangle(cornerRadius: Theme.corner, style: .continuous).fill(Color(white: 0.13))
                 if stats.active.isEmpty {
-                    Text("Ningún widget activo").font(.callout).foregroundStyle(.white.opacity(0.5))
+                    Text(L("Ningún widget activo")).font(.callout).foregroundStyle(.white.opacity(0.5))
                 } else {
                     HStack(spacing: 0) {
                         ForEach(stats.active) { kind in
@@ -791,31 +791,31 @@ private struct PermissionsPane: View {
     var body: some View {
         PaneScroll {
             VStack(alignment: .leading, spacing: 8) {
-                SectionLabel("Necesarios")
+                SectionLabel(L("Necesarios"))
                 PermissionCard(
-                    icon: "arrow.triangle.2.circlepath", title: "Automatización",
-                    why: "Para cerrar y abrir apps al cambiar de modo.",
+                    icon: "arrow.triangle.2.circlepath", title: L("Automatización"),
+                    why: L("Para cerrar y abrir apps al cambiar de modo."),
                     state: model.automation,
-                    primary: model.automation == .granted ? nil : ("Pedir permiso", { model.requestAutomation() }),
-                    secondary: ("Abrir ajustes", { model.openAutomationSettings() }))
+                    primary: model.automation == .granted ? nil : (L("Pedir permiso"), { model.requestAutomation() }),
+                    secondary: (L("Abrir ajustes"), { model.openAutomationSettings() }))
                 if let place = model.protectedFolder {
                     PermissionCard(
-                        icon: "folder", title: "Carpeta \(place.name)",
-                        why: "Para leer tus modos, que viven en \(place.name).",
+                        icon: "folder", title: L("Carpeta %@", place.name),
+                        why: L("Para leer tus modos, que viven en %@.", place.name),
                         state: model.folder,
-                        primary: model.folder == .granted ? nil : ("Abrir ajustes", { model.openFolderSettings() }),
-                        help: "Actívala en «Archivos y carpetas».")
+                        primary: model.folder == .granted ? nil : (L("Abrir ajustes"), { model.openFolderSettings() }),
+                        help: L("Actívala en «Archivos y carpetas»."))
                 }
                 PermissionCard(
-                    icon: "internaldrive", title: "Acceso total al disco",
-                    why: "Para vaciar la Papelera y limpiar residuos de apps borradas.",
+                    icon: "internaldrive", title: L("Acceso total al disco"),
+                    why: L("Para vaciar la Papelera y limpiar residuos de apps borradas."),
                     state: model.disk,
-                    primary: model.disk == .granted ? nil : ("Abrir ajustes", { model.openFullDiskSettings() }),
-                    secondary: model.disk == .granted ? nil : ("Mostrar Modo", { model.revealApp() }),
-                    help: "Pulsa + en el ajuste, elige Modo y actívalo.")
+                    primary: model.disk == .granted ? nil : (L("Abrir ajustes"), { model.openFullDiskSettings() }),
+                    secondary: model.disk == .granted ? nil : (L("Mostrar Modo"), { model.revealApp() }),
+                    help: L("Pulsa + en el ajuste, elige Modo y actívalo."))
             }
             VStack(alignment: .leading, spacing: 8) {
-                SectionLabel("Opcional")
+                SectionLabel(L("Opcional"))
                 FanAccessCard()
             }
         }
@@ -835,26 +835,26 @@ private struct FanAccessCard: View {
                 IconBadge(symbol: "fan", tint: on ? Theme.good : Color.secondary, size: 34)
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 8) {
-                        Text("Control del ventilador").font(.callout.weight(.semibold))
-                        Chip(text: on ? "Sin contraseña" : "Pide contraseña", tint: on ? Theme.good : Theme.warn)
+                        Text(L("Control del ventilador")).font(.callout.weight(.semibold))
+                        Chip(text: on ? L("Sin contraseña") : L("Pide contraseña"), tint: on ? Theme.good : Theme.warn)
                     }
-                    Text(on ? "Los botones del ventilador funcionan sin pedir contraseña."
-                            : "La pides una sola vez y luego ya no.")
+                    Text(on ? L("Los botones del ventilador funcionan sin pedir contraseña.")
+                            : L("La pides una sola vez y luego ya no."))
                         .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
             }
             HStack(spacing: 8) {
-                if on { Button("Desactivar") { fans.disablePasswordless() }.buttonStyle(SoftButtonStyle(tint: Theme.bad)) }
-                else { Button("Activar sin contraseña") { fans.enablePasswordless() }.buttonStyle(PrimaryButtonStyle()).fixedSize() }
-                if fans.busy { ProgressView().controlSize(.small); Text("Esperando tu contraseña…").font(.caption).foregroundStyle(.secondary) }
+                if on { Button(L("Desactivar")) { fans.disablePasswordless() }.buttonStyle(SoftButtonStyle(tint: Theme.bad)) }
+                else { Button(L("Activar sin contraseña")) { fans.enablePasswordless() }.buttonStyle(PrimaryButtonStyle()).fixedSize() }
+                if fans.busy { ProgressView().controlSize(.small); Text(L("Esperando tu contraseña…")).font(.caption).foregroundStyle(.secondary) }
                 Spacer()
             }.disabled(fans.busy)
             if let message = fans.message {
                 Label(message, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(Theme.warn).fixedSize(horizontal: false, vertical: true)
             }
             if !on {
-                Label("Instala un ayudante que solo puede mover el ventilador; «Desactivar» lo quita.", systemImage: "lock.shield")
+                Label(L("Instala un ayudante que solo puede mover el ventilador; «Desactivar» lo quita."), systemImage: "lock.shield")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -874,7 +874,7 @@ private struct PermissionCard: View {
     var help: String?
 
     private var tint: Color { state == .granted ? Theme.good : state == .missing ? Theme.warn : Color.secondary }
-    private var label: String { info ?? (state == .granted ? "Concedido" : state == .missing ? "Falta" : "Sin comprobar") }
+    private var label: String { info ?? (state == .granted ? L("Concedido") : state == .missing ? L("Falta") : L("Sin comprobar")) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -909,8 +909,8 @@ private struct GeneralPane: View {
     var body: some View {
         PaneScroll {
             VStack(alignment: .leading, spacing: 8) {
-                SectionLabel("Arranque")
-                SettingRow(title: "Abrir Modo al encender el Mac", detail: "Así el icono y el monitor ya están en la barra al iniciar sesión.") {
+                SectionLabel(L("Arranque"))
+                SettingRow(title: L("Abrir Modo al encender el Mac"), detail: L("Así el icono y el monitor ya están en la barra al iniciar sesión.")) {
                     if let launch {
                         Toggle("", isOn: Binding(get: { launch }, set: { setLaunch($0) })).labelsHidden().toggleStyle(.switch)
                     } else {
@@ -919,27 +919,27 @@ private struct GeneralPane: View {
                 }.card()
             }
             VStack(alignment: .leading, spacing: 8) {
-                SectionLabel("Archivos")
+                SectionLabel(L("Archivos"))
                 VStack(alignment: .leading, spacing: 14) {
-                    SettingRow(title: "Carpeta de modos", detail: "Cada modo es un archivo .zsh que también puedes editar a mano.") {
-                        Button { store.revealFolder() } label: { Label("Mostrar", systemImage: "folder") }.buttonStyle(SoftButtonStyle())
+                    SettingRow(title: L("Carpeta de modos"), detail: L("Cada modo es un archivo .zsh que también puedes editar a mano.")) {
+                        Button { store.revealFolder() } label: { Label(L("Mostrar"), systemImage: "folder") }.buttonStyle(SoftButtonStyle())
                     }
                     Divider()
-                    SettingRow(title: "Script de Modo", detail: store.scriptPath) {
-                        Button { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: store.scriptPath)]) } label: { Label("Mostrar", systemImage: "doc") }.buttonStyle(SoftButtonStyle())
+                    SettingRow(title: L("Script de Modo"), detail: store.scriptPath) {
+                        Button { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: store.scriptPath)]) } label: { Label(L("Mostrar"), systemImage: "doc") }.buttonStyle(SoftButtonStyle())
                     }
                 }.card()
             }
             VStack(alignment: .leading, spacing: 8) {
-                SectionLabel("Acerca de")
+                SectionLabel(L("Acerca de"))
                 HStack(spacing: 12) {
                     ModoLogo(size: 40)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Modo 0.1").font(.callout.weight(.semibold))
-                        Text("Cambia tu Mac de modo: cierra, abre y enciende lo que cada situación necesita.").font(.caption).foregroundStyle(.secondary)
+                        Text(L("Cambia tu Mac de modo: cierra, abre y enciende lo que cada situación necesita.")).font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Button { NSApplication.shared.terminate(nil) } label: { Label("Salir de Modo", systemImage: "power") }.buttonStyle(SoftButtonStyle(tint: Theme.bad))
+                    Button { NSApplication.shared.terminate(nil) } label: { Label(L("Salir de Modo"), systemImage: "power") }.buttonStyle(SoftButtonStyle(tint: Theme.bad))
                 }.card()
             }
         }

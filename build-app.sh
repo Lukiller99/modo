@@ -12,6 +12,7 @@ cp .build/release/Modo "$APP/Contents/MacOS/Modo"
 cp scripts/Info-Modo.plist "$APP/Contents/Info.plist"
 cp scripts/Modo.icns "$APP/Contents/Resources/Modo.icns"   # regenerar: swift scripts/make-icon.swift <dir> && iconutil -c icns <dir>/Modo.iconset -o scripts/Modo.icns
 cp -R engine "$APP/Contents/Resources/engine"
+cp -R Localization/en.lproj Localization/es.lproj "$APP/Contents/Resources/"   # textos de la app: inglés y español (el idioma lo elige macOS)
 chmod +x "$APP/Contents/Resources/engine/modo"
 
 IDENTITIES=$(security find-identity -v -p codesigning 2>/dev/null || true)

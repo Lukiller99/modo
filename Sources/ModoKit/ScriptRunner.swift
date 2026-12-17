@@ -14,6 +14,7 @@ public func runScript(path: String, args: [String], onLine: (@MainActor (String)
     // Una app gráfica arranca con un PATH mínimo: añadimos Homebrew, etc.
     var env = ProcessInfo.processInfo.environment
     env["PATH"] = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+    env["MODO_LANG"] = Bundle.main.preferredLocalizations.first ?? "es"   // el motor habla en el idioma de la app
     process.environment = env
     let pipe = Pipe()
     process.standardOutput = pipe

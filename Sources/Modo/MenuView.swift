@@ -12,8 +12,8 @@ struct MenuView: View {
             case .idle:
                 home
             case .previewing(let name):
-                ScreenHeader(title: ModeStyle.pretty(name), subtitle: "Mirando qué cambiaría…") { store.cancel() }
-                HStack(spacing: 10) { ProgressView().controlSize(.small); Text("Simulando, no toco nada todavía.").foregroundStyle(.secondary) }.card()
+                ScreenHeader(title: ModeStyle.pretty(name), subtitle: L("Mirando qué cambiaría…")) { store.cancel() }
+                HStack(spacing: 10) { ProgressView().controlSize(.small); Text(L("Simulando, no toco nada todavía.")).foregroundStyle(.secondary) }.card()
             case .confirming(let name, let apps):
                 confirmation(name, apps: apps)
             case .working(let name):
@@ -41,7 +41,7 @@ struct MenuView: View {
             ModoLogo(size: 32)
             Text("Modo").font(.title3.weight(.bold))
             Spacer()
-            StatusPill(text: store.current.map { "Activo: \(ModeStyle.pretty($0))" } ?? "Sin modo activo", active: store.current != nil)
+            StatusPill(text: store.current.map { L("Activo: %@", ModeStyle.pretty($0)) } ?? L("Sin modo activo"), active: store.current != nil)
         }
     }
 
@@ -50,18 +50,18 @@ struct MenuView: View {
         let own = store.profiles.filter { $0.custom && !$0.modifiesDefault }
         return VStack(alignment: .leading, spacing: 8) {
             if store.profiles.isEmpty {
-                Text("No encuentro modos. Revisa que exista \(store.scriptPath).").font(.callout).foregroundStyle(.secondary).card()
+                Text(L("No encuentro modos. Revisa que exista %@.", store.scriptPath)).font(.callout).foregroundStyle(.secondary).card()
             }
-            if !standard.isEmpty { SectionLabel("Modos"); ForEach(standard) { modeRow($0) } }
-            if !own.isEmpty { SectionLabel("Tus modos").padding(.top, 4); ForEach(own) { modeRow($0) } }
+            if !standard.isEmpty { SectionLabel(L("Modos")); ForEach(standard) { modeRow($0) } }
+            if !own.isEmpty { SectionLabel(L("Tus modos")).padding(.top, 4); ForEach(own) { modeRow($0) } }
             Button { store.newProfile(); PanelController.shared.show(.modos) } label: {
-                Label("Crear un modo nuevo", systemImage: "plus").font(.callout.weight(.medium)).foregroundStyle(Theme.accent)
+                Label(L("Crear un modo nuevo"), systemImage: "plus").font(.callout.weight(.medium)).foregroundStyle(Theme.accent)
                     .frame(maxWidth: .infinity).padding(.vertical, 10)
                     .background(RoundedRectangle(cornerRadius: Theme.corner, style: .continuous)
                         .strokeBorder(Theme.accent.opacity(0.45), style: StrokeStyle(lineWidth: 1.2, dash: [5, 4])))
             }
             .buttonStyle(.plain).padding(.top, own.isEmpty ? 4 : 0)
-            Text("Toca un modo para ver qué cambia antes de aplicarlo.").font(.caption).foregroundStyle(.secondary)
+            Text(L("Toca un modo para ver qué cambia antes de aplicarlo.")).font(.caption).foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .center)
         }
     }
@@ -78,12 +78,12 @@ struct MenuView: View {
 
     private var footer: some View {
         HStack(spacing: 8) {
-            Button { Task { await store.stopMode() } } label: { Label("Detener y reabrir mis apps", systemImage: "arrow.uturn.backward") }
+            Button { Task { await store.stopMode() } } label: { Label(L("Detener y reabrir mis apps"), systemImage: "arrow.uturn.backward") }
                 .buttonStyle(SoftButtonStyle(fill: true)).disabled(store.current == nil)
             Button { PanelController.shared.show() } label: { Image(systemName: "slider.horizontal.3") }
-                .buttonStyle(SoftButtonStyle()).help("Abrir el Panel de control")
+                .buttonStyle(SoftButtonStyle()).help(L("Abrir el Panel de control"))
             Button { NSApplication.shared.terminate(nil) } label: { Image(systemName: "power") }
-                .buttonStyle(SoftButtonStyle(tint: Theme.bad)).help("Salir de Modo")
+                .buttonStyle(SoftButtonStyle(tint: Theme.bad)).help(L("Salir de Modo"))
         }
     }
 
@@ -96,32 +96,32 @@ struct MenuView: View {
             ScreenHeader(title: ModeStyle.pretty(name)) { store.cancel() }
             HStack(alignment: .top, spacing: 12) {
                 IconBadge(symbol: style.icon, tint: style.tint, size: 44)
-                Text(desc.isEmpty ? "Sin descripción." : desc).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(desc.isEmpty ? L("Sin descripción.") : desc).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             if !store.previewDetails.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
-                    SectionLabel("Además hará")
+                    SectionLabel(L("Además hará"))
                     VStack(alignment: .leading, spacing: 7) {
                         ForEach(store.previewDetails, id: \.self) { DetailLine(raw: $0) }
                     }.card()
                 }
             }
             VStack(alignment: .leading, spacing: 8) {
-                SectionLabel(apps.isEmpty ? "Apps" : "Se cerrarán \(apps.count) app\(apps.count == 1 ? "" : "s")")
+                SectionLabel(apps.isEmpty ? L("Apps") : L("Se cerrarán %@ app%@", apps.count, apps.count == 1 ? "" : "s"))
                 VStack(alignment: .leading, spacing: 10) {
                     if apps.isEmpty {
-                        Label("No hay nada que cerrar.", systemImage: "checkmark.circle.fill").foregroundStyle(Theme.good)
+                        Label(L("No hay nada que cerrar."), systemImage: "checkmark.circle.fill").foregroundStyle(Theme.good)
                     } else {
                         FlowLayout(spacing: 6) { ForEach(apps, id: \.self) { Chip(text: $0, tint: Theme.warn) } }
-                        Label("Guarda tu trabajo antes. Si una app tiene un diálogo de «guardar», seguirá abierta y te lo diré.", systemImage: "info.circle")
+                        Label(L("Guarda tu trabajo antes. Si una app tiene un diálogo de «guardar», seguirá abierta y te lo diré."), systemImage: "info.circle")
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 }.card()
             }
             VStack(spacing: 8) {
-                Button { Task { await store.confirm() } } label: { Label("Activar \(ModeStyle.pretty(name))", systemImage: "bolt.fill") }
+                Button { Task { await store.confirm() } } label: { Label(L("Activar %@", ModeStyle.pretty(name)), systemImage: "bolt.fill") }
                     .buttonStyle(PrimaryButtonStyle())
-                Button("Cancelar") { store.cancel() }.buttonStyle(SoftButtonStyle(fill: true))
+                Button(L("Cancelar")) { store.cancel() }.buttonStyle(SoftButtonStyle(fill: true))
             }
         }
     }
@@ -130,10 +130,10 @@ struct MenuView: View {
         VStack(alignment: .leading, spacing: 14) {
             ModoLogo(size: 40)
             VStack(alignment: .leading, spacing: 2) {
-                Text(name == "detener" ? "Deteniendo el modo" : "Cambiando a \(ModeStyle.pretty(name))").font(.title3.weight(.bold))
-                Text(name == "detener" ? "Reabriendo tus apps…" : "Esto tarda unos segundos.").font(.callout).foregroundStyle(.secondary)
+                Text(name == "detener" ? L("Deteniendo el modo") : L("Cambiando a %@", ModeStyle.pretty(name))).font(.title3.weight(.bold))
+                Text(name == "detener" ? L("Reabriendo tus apps…") : L("Esto tarda unos segundos.")).font(.callout).foregroundStyle(.secondary)
             }
-            HStack(spacing: 10) { ProgressView().controlSize(.small); Text("Trabajando…").foregroundStyle(.secondary) }.card()
+            HStack(spacing: 10) { ProgressView().controlSize(.small); Text(L("Trabajando…")).foregroundStyle(.secondary) }.card()
             if !store.log.isEmpty { LogView(lines: store.log) }
         }
     }
@@ -144,16 +144,16 @@ struct MenuView: View {
                 Image(systemName: ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
                     .font(.system(size: 32)).foregroundStyle(ok ? Theme.good : Theme.bad)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(ok ? (name == "detener" ? "Modo detenido" : "\(ModeStyle.pretty(name)) activo") : "Algo falló").font(.title3.weight(.bold))
-                    Text(ok ? (name == "detener" ? "Tus apps vuelven a abrirse." : "Todo listo.") : "Mira el registro de abajo.").font(.callout).foregroundStyle(.secondary)
+                    Text(ok ? (name == "detener" ? L("Modo detenido") : L("%@ activo", ModeStyle.pretty(name))) : L("Algo falló")).font(.title3.weight(.bold))
+                    Text(ok ? (name == "detener" ? L("Tus apps vuelven a abrirse.") : L("Todo listo.")) : L("Mira el registro de abajo.")).font(.callout).foregroundStyle(.secondary)
                 }
             }
             if !store.log.isEmpty { LogView(lines: store.log) }
             HStack(spacing: 8) {
                 if store.stubborn, name != "detener" {
-                    Button("Forzar el cierre") { Task { await store.apply(name, hard: true) } }.buttonStyle(SoftButtonStyle(tint: Theme.warn, fill: true))
+                    Button(L("Forzar el cierre")) { Task { await store.apply(name, hard: true) } }.buttonStyle(SoftButtonStyle(tint: Theme.warn, fill: true))
                 }
-                Button("Volver") { store.cancel() }.buttonStyle(PrimaryButtonStyle())
+                Button(L("Volver")) { store.cancel() }.buttonStyle(PrimaryButtonStyle())
             }
         }
     }
@@ -198,10 +198,10 @@ private struct ModeRow: View {
             }
             .buttonStyle(.plain)
             Menu {
-                Button("Editar", systemImage: "pencil", action: edit)
-                if canDuplicate { Button("Duplicar como modo nuevo", systemImage: "plus.square.on.square", action: duplicate) }
-                Button("Editar como texto", systemImage: "doc.text", action: editText)
-                Button("Mostrar la carpeta de modos", systemImage: "folder", action: reveal)
+                Button(L("Editar"), systemImage: "pencil", action: edit)
+                if canDuplicate { Button(L("Duplicar como modo nuevo"), systemImage: "plus.square.on.square", action: duplicate) }
+                Button(L("Editar como texto"), systemImage: "doc.text", action: editText)
+                Button(L("Mostrar la carpeta de modos"), systemImage: "folder", action: reveal)
             } label: {
                 Image(systemName: "ellipsis").font(.callout.weight(.semibold)).foregroundStyle(.secondary).frame(width: 26, height: 30).contentShape(Rectangle())
             }

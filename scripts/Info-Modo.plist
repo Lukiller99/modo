@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+    <key>CFBundleDevelopmentRegion</key><string>en</string>
+    <key>CFBundleLocalizations</key><array><string>en</string><string>es</string></array>
     <key>CFBundleIdentifier</key><string>local.modo</string>
     <key>CFBundleName</key><string>Modo</string>
     <key>CFBundleDisplayName</key><string>Modo</string>
@@ -14,6 +16,6 @@
     <key>LSUIElement</key><true/>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSAppleEventsUsageDescription</key>
-    <string>Modo necesita cerrar y abrir otras apps para cambiar de modo y dejar la memoria libre.</string>
+    <string>Modo needs to close and open other apps to switch modes and free up memory.</string>
 </dict>
 </plist>

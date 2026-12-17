@@ -8,15 +8,15 @@ struct CleanView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            ScreenHeader(title: "Limpiar disco", subtitle: subtitle, backTitle: "Disco") { store.closeClean() }
+            ScreenHeader(title: L("Limpiar disco"), subtitle: subtitle, backTitle: L("Disco")) { store.closeClean() }
             switch store.cleanPhase {
             case .scanning, .none:
-                HStack(spacing: 10) { ProgressView().controlSize(.small); Text("Midiendo qué ocupa espacio…").foregroundStyle(.secondary) }.card()
-                Text("Todavía no borro nada.").font(.caption).foregroundStyle(.secondary)
+                HStack(spacing: 10) { ProgressView().controlSize(.small); Text(L("Midiendo qué ocupa espacio…")).foregroundStyle(.secondary) }.card()
+                Text(L("Todavía no borro nada.")).font(.caption).foregroundStyle(.secondary)
             case .ready:
                 ready
             case .cleaning:
-                HStack(spacing: 10) { ProgressView().controlSize(.small); Text("Limpiando…").foregroundStyle(.secondary) }.card()
+                HStack(spacing: 10) { ProgressView().controlSize(.small); Text(L("Limpiando…")).foregroundStyle(.secondary) }.card()
                 if !store.cleanLog.isEmpty { LogView(lines: store.cleanLog) }
             case .done(let freed):
                 done(freed)
@@ -26,7 +26,7 @@ struct CleanView: View {
 
     private var subtitle: String? {
         switch store.cleanPhase {
-        case .ready: "Marca lo que quieres borrar."
+        case .ready: L("Marca lo que quieres borrar.")
         default: nil
         }
     }
@@ -40,16 +40,16 @@ struct CleanView: View {
         let biggest = max(store.cleanItems.map(\.bytes).max() ?? 1, 1)
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
-                SectionLabel("Se puede borrar")
+                SectionLabel(L("Se puede borrar"))
                 ForEach(order) { item in row(item, biggest: biggest) }
                 if !store.cleanManual.isEmpty { manual.padding(.top, 6) }
             }
         }
         .frame(height: 330)
         VStack(spacing: 8) {
-            Button { Task { await store.runClean() } } label: { Label("Limpiar lo marcado (\(size(store.cleanSelectedBytes)))", systemImage: "sparkles") }
+            Button { Task { await store.runClean() } } label: { Label(L("Limpiar lo marcado (%@)", size(store.cleanSelectedBytes)), systemImage: "sparkles") }
                 .buttonStyle(PrimaryButtonStyle()).disabled(store.cleanSelectedBytes == 0)
-            Button("Cancelar") { store.closeClean() }.buttonStyle(SoftButtonStyle(fill: true))
+            Button(L("Cancelar")) { store.closeClean() }.buttonStyle(SoftButtonStyle(fill: true))
         }
     }
 
@@ -59,7 +59,7 @@ struct CleanView: View {
             IconBadge(symbol: "sparkles", tint: Theme.accent, size: 44)
             VStack(alignment: .leading, spacing: 1) {
                 Text(size(store.cleanSelectedBytes)).font(.system(size: 26, weight: .bold, design: .rounded)).monospacedDigit()
-                Text("se liberan con lo marcado").font(.caption).foregroundStyle(.secondary)
+                Text(L("se liberan con lo marcado")).font(.caption).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
         }.card()
@@ -84,11 +84,11 @@ struct CleanView: View {
             .toggleStyle(.checkbox)
             MeterBar(fraction: Double(item.bytes) / Double(biggest), tint: item.permanent ? Theme.warn : Theme.accent)
             if isLeftovers && item.selected && item.bytes > 0 {
-                Label("Van a la Papelera: si algo hacía falta, lo recuperas de ahí.", systemImage: "arrow.uturn.backward.circle")
+                Label(L("Van a la Papelera: si algo hacía falta, lo recuperas de ahí."), systemImage: "arrow.uturn.backward.circle")
                     .font(.caption).foregroundStyle(.secondary)
             }
             if item.permanent && item.selected {
-                Label("Se borra para siempre, no se puede deshacer.", systemImage: "exclamationmark.triangle.fill")
+                Label(L("Se borra para siempre, no se puede deshacer."), systemImage: "exclamationmark.triangle.fill")
                     .font(.caption).foregroundStyle(Theme.warn)
             }
         }
@@ -108,8 +108,8 @@ struct CleanView: View {
             }.padding(.top, 8)
         } label: {
             VStack(alignment: .leading, spacing: 1) {
-                Text("Ocupa espacio pero no es caché").font(.callout.weight(.medium))
-                Text("Revísalo tú: no lo borro solo.").font(.caption).foregroundStyle(.secondary)
+                Text(L("Ocupa espacio pero no es caché")).font(.callout.weight(.medium))
+                Text(L("Revísalo tú: no lo borro solo.")).font(.caption).foregroundStyle(.secondary)
             }
         }
         .card(padding: 10)
@@ -122,14 +122,14 @@ struct CleanView: View {
         HStack(spacing: 12) {
             Image(systemName: "checkmark.circle.fill").font(.system(size: 32)).foregroundStyle(Theme.good)
             VStack(alignment: .leading, spacing: 1) {
-                Text("Liberé \(size(freed))").font(.title3.weight(.bold))
-                Text("Listo, tu Mac respira mejor.").font(.callout).foregroundStyle(.secondary)
+                Text(L("Liberé %@", size(freed))).font(.title3.weight(.bold))
+                Text(L("Listo, tu Mac respira mejor.")).font(.callout).foregroundStyle(.secondary)
             }
         }.card()
         if !store.cleanLog.isEmpty { LogView(lines: store.cleanLog) }
         HStack(spacing: 8) {
-            Button("Volver a medir") { Task { await store.startCleanAudit() } }.buttonStyle(SoftButtonStyle(fill: true))
-            Button("Cerrar") { store.closeClean() }.buttonStyle(PrimaryButtonStyle())
+            Button(L("Volver a medir")) { Task { await store.startCleanAudit() } }.buttonStyle(SoftButtonStyle(fill: true))
+            Button(L("Cerrar")) { store.closeClean() }.buttonStyle(PrimaryButtonStyle())
         }
     }
 }

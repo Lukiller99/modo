@@ -36,25 +36,25 @@ enum ProcessKiller {
     static func resolve(_ row: ProcessRow) -> ProcessTarget {
         let me = getpid()
         let pids = row.pids.filter { $0 != me }
-        func blocked(_ why: String) -> ProcessTarget { ProcessTarget(label: "No se puede cerrar", detail: why, blockedReason: why, appPID: nil, pids: pids) }
+        func blocked(_ why: String) -> ProcessTarget { ProcessTarget(label: L("No se puede cerrar"), detail: why, blockedReason: why, appPID: nil, pids: pids) }
 
-        guard let first = pids.first else { return blocked("Ya no está abierto.") }
-        if protectedNames.contains(row.name.lowercased()) { return blocked("Es parte de macOS o de esta sesión; Modo no lo toca.") }
-        if row.uid != getuid() { return blocked("Es un proceso del sistema, no tuyo.") }
+        guard let first = pids.first else { return blocked(L("Ya no está abierto.")) }
+        if protectedNames.contains(row.name.lowercased()) { return blocked(L("Es parte de macOS o de esta sesión; Modo no lo toca.")) }
+        if row.uid != getuid() { return blocked(L("Es un proceso del sistema, no tuyo.")) }
 
         let exe = path(of: first) ?? ""
         if let bundle = appBundlePath(exe),
            let app = NSWorkspace.shared.runningApplications.first(where: { $0.bundleURL?.path == bundle && $0.activationPolicy != .prohibited }) {
             let name = app.localizedName ?? URL(fileURLWithPath: bundle).deletingPathExtension().lastPathComponent
             if protectedNames.contains(name.lowercased()) || app.bundleIdentifier == "local.modo" || app.bundleIdentifier == "com.apple.finder" {
-                return blocked("«\(name)» no se puede cerrar desde aquí.")
+                return blocked(L("«%@» no se puede cerrar desde aquí.", name))
             }
-            return ProcessTarget(label: "Cerrar \(name)", detail: "Cierra la app entera. Si tiene algo sin guardar, te preguntará.", blockedReason: nil, appPID: app.processIdentifier, pids: pids)
+            return ProcessTarget(label: L("Cerrar %@", name), detail: L("Cierra la app entera. Si tiene algo sin guardar, te preguntará."), blockedReason: nil, appPID: app.processIdentifier, pids: pids)
         }
         if exe.hasPrefix("/System/") || exe.hasPrefix("/usr/") || exe.hasPrefix("/bin/") || exe.hasPrefix("/sbin/") {
-            return blocked("Es un proceso de macOS.")
+            return blocked(L("Es un proceso de macOS."))
         }
-        return ProcessTarget(label: "Cerrar \(row.name)", detail: pids.count > 1 ? "Cierra los \(pids.count) procesos con este nombre." : "Cierra este proceso.", blockedReason: nil, appPID: nil, pids: pids)
+        return ProcessTarget(label: L("Cerrar %@", row.name), detail: pids.count > 1 ? L("Cierra los %@ procesos con este nombre.", pids.count) : L("Cierra este proceso."), blockedReason: nil, appPID: nil, pids: pids)
     }
 
     /// Cierra con calma (la app puede preguntar si hay algo sin guardar) o, con `force`, al instante.

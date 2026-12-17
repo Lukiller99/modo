@@ -174,7 +174,7 @@ struct Chip: View {
 struct ScreenHeader: View {
     let title: String
     var subtitle: String?
-    var backTitle = "Modos"
+    var backTitle = L("Modos")
     let back: () -> Void
 
     var body: some View {

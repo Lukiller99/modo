@@ -12,11 +12,11 @@ enum AssistantProvider: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .claudeCode: "Claude (suscripción)"
-        case .codex: "ChatGPT (suscripción)"
-        case .anthropicAPI: "Claude (API)"
-        case .openAIAPI: "GPT (API)"
-        case .ollama: "Modelo local"
+        case .claudeCode: L("Claude (suscripción)")
+        case .codex: L("ChatGPT (suscripción)")
+        case .anthropicAPI: L("Claude (API)")
+        case .openAIAPI: L("GPT (API)")
+        case .ollama: L("Modelo local")
         }
     }
     var symbol: String {
@@ -29,11 +29,11 @@ enum AssistantProvider: String, CaseIterable, Identifiable {
     /// Una frase: cómo se conecta
     var how: String {
         switch self {
-        case .claudeCode: "Usa tu suscripción a través del comando «claude». Sin claves."
-        case .codex: "Usa tu suscripción a través del comando «codex». Sin claves."
-        case .anthropicAPI: "Con tu clave de API. Se paga por uso."
-        case .openAIAPI: "Con tu clave de API. Se paga por uso."
-        case .ollama: "Corre en tu Mac con Ollama. Gratis y privado."
+        case .claudeCode: L("Usa tu suscripción a través del comando «claude». Sin claves.")
+        case .codex: L("Usa tu suscripción a través del comando «codex». Sin claves.")
+        case .anthropicAPI: L("Con tu clave de API. Se paga por uso.")
+        case .openAIAPI: L("Con tu clave de API. Se paga por uso.")
+        case .ollama: L("Corre en tu Mac con Ollama. Gratis y privado.")
         }
     }
     var needsKey: Bool { self == .anthropicAPI || self == .openAIAPI }
@@ -125,10 +125,10 @@ final class AssistantStore {
     func missing(_ p: AssistantProvider) -> String? {
         guard detected, !isReady(p) else { return nil }
         switch p {
-        case .claudeCode: return "No encuentro el comando «claude». Instala Claude Code e inicia sesión."
-        case .codex: return "No encuentro el comando «codex». Instala Codex CLI e inicia sesión."
-        case .anthropicAPI, .openAIAPI: return "Pega tu clave de API."
-        case .ollama: return localModels.isEmpty && ollamaRunning ? "Ollama no tiene modelos. Descarga uno, p. ej. «ollama pull gemma3:12b»." : "Ollama no está abierto."
+        case .claudeCode: return L("No encuentro el comando «claude». Instala Claude Code e inicia sesión.")
+        case .codex: return L("No encuentro el comando «codex». Instala Codex CLI e inicia sesión.")
+        case .anthropicAPI, .openAIAPI: return L("Pega tu clave de API.")
+        case .ollama: return localModels.isEmpty && ollamaRunning ? L("Ollama no tiene modelos. Descarga uno, p. ej. «ollama pull gemma3:12b».") : L("Ollama no está abierto.")
         }
     }
 
@@ -187,9 +187,9 @@ final class AssistantStore {
             do {
                 var base: ModoStore.Draft?
                 if let id = targetID {
-                    guard let profile = store.profiles.first(where: { $0.id == id }) else { throw AssistantError(message: "Ese modo ya no existe.") }
+                    guard let profile = store.profiles.first(where: { $0.id == id }) else { throw AssistantError(message: L("Ese modo ya no existe.")) }
                     await store.editProfile(profile)
-                    guard let loaded = store.draft else { throw AssistantError(message: "«\(ModeStyle.pretty(id))» está escrito a mano y el asistente no lo puede editar. Cámbialo desde Modos.") }
+                    guard let loaded = store.draft else { throw AssistantError(message: L("«%@» está escrito a mano y el asistente no lo puede editar. Cámbialo desde Modos.", ModeStyle.pretty(id))) }
                     base = loaded
                 }
                 let context = Context.gather(store: store, ollamaModels: ollamaModels, editing: base)
@@ -263,6 +263,7 @@ final class AssistantStore {
         """
         Eres el asistente de Modo, una app de macOS que cambia el Mac entre «modos»: al activar uno se cierran las apps que no hacen falta y se abren las que sí.
         Propón TRES ideas de modos nuevos que tengan sentido con las apps instaladas y que no se parezcan a los que ya existen.
+        Escribe «title» y «prompt» en \(Lang.name).
         Responde SOLO con JSON válido, sin texto extra: {"ideas": [{"title": "2 a 4 palabras", "prompt": "la petición, en primera persona y en una frase, que la persona enviaría para crear ese modo"}]}
         Apps instaladas: \(c.apps.joined(separator: ", ")).
         Modos que ya existen: \(c.existingModes.joined(separator: ", ")).
@@ -273,12 +274,12 @@ final class AssistantStore {
     nonisolated static func parseIdeas(_ raw: String) throws -> [Idea] {
         guard let start = raw.firstIndex(of: "{"), let end = raw.lastIndex(of: "}"), start < end,
               let object = try? JSONSerialization.jsonObject(with: Data(raw[start...end].utf8)) as? [String: Any], let list = object["ideas"] as? [[String: Any]]
-        else { throw AssistantError(message: "No entendí las ideas del modelo. Prueba otra vez.") }
+        else { throw AssistantError(message: L("No entendí las ideas del modelo. Prueba otra vez.")) }
         let ideas = list.compactMap { i -> Idea? in
             guard let t = i["title"] as? String, let p = i["prompt"] as? String, !t.isEmpty, !p.isEmpty else { return nil }
             return Idea(title: t, prompt: p)
         }
-        guard !ideas.isEmpty else { throw AssistantError(message: "El modelo no propuso ideas. Prueba otra vez.") }
+        guard !ideas.isEmpty else { throw AssistantError(message: L("El modelo no propuso ideas. Prueba otra vez.")) }
         return Array(ideas.prefix(3))
     }
 
@@ -313,6 +314,7 @@ final class AssistantStore {
         Deben ser UNA sola línea de zsh; para varios comandos, sepáralos con «;». Que sean cortos, seguros y reversibles (lo que se enciende al entrar, se apaga al salir).
         - Para arrancar o parar un servicio usa «launchctl start ETIQUETA» y «launchctl stop ETIQUETA» con una etiqueta EXACTA de esta lista: \(c.services.isEmpty ? "(no hay servicios)" : c.services.joined(separator: ", ")). Nunca uses «sudo».
         - Prohibido en los comandos: sudo, rm -r / rm -f, descargar y ejecutar (curl, wget), formatear o borrar discos, apagar o reiniciar el Mac. Se descartarán.
+        - Escribe «description», «note» y cualquier texto dirigido a la persona en \(Lang.name).
         - Finder, Claude y Modo siempre se quedan abiertos; no hace falta ponerlos.
         - Estos nombres ya existen, elige otro: \(c.existingModes.joined(separator: ", ")).
         - No inventes apps, servicios ni direcciones. Los comandos los revisa la persona antes de guardar.\(editing)
@@ -326,35 +328,35 @@ final class AssistantStore {
     nonisolated static func ask(provider: AssistantProvider, model: String, key: String?, commandPath: String?, system: String, user: String) async throws -> String {
         switch provider {
         case .claudeCode:
-            guard let path = commandPath else { throw AssistantError(message: "No encuentro el comando «claude».") }
+            guard let path = commandPath else { throw AssistantError(message: L("No encuentro el comando «claude».")) }
             // Sin herramientas: solo responde texto; no puede tocar archivos ni ejecutar nada
             var args = ["-p", "--tools", "", "--no-session-persistence", "--system-prompt", system]
             if !model.isEmpty { args += ["--model", model] }
             args.append(user)
             return try await runProcess(path, args, timeout: 150)
         case .codex:
-            guard let path = commandPath else { throw AssistantError(message: "No encuentro el comando «codex».") }
+            guard let path = commandPath else { throw AssistantError(message: L("No encuentro el comando «codex».")) }
             return try await runProcess(path, ["exec", "--skip-git-repo-check", "--sandbox", "read-only", system + "\n\nPetición de la persona:\n" + user], timeout: 180)
         case .anthropicAPI:
-            guard let key, !key.isEmpty else { throw AssistantError(message: "Falta la clave de API de Claude.") }
+            guard let key, !key.isEmpty else { throw AssistantError(message: L("Falta la clave de API de Claude.")) }
             let body: [String: Any] = ["model": model, "max_tokens": 1500, "system": system, "messages": [["role": "user", "content": user]]]
             let json = try await post("https://api.anthropic.com/v1/messages", headers: ["x-api-key": key, "anthropic-version": "2023-06-01"], body: body)
             if let content = json["content"] as? [[String: Any]], let text = content.compactMap({ $0["text"] as? String }).first { return text }
-            throw AssistantError(message: errorText(json) ?? "Claude no devolvió texto.")
+            throw AssistantError(message: errorText(json) ?? L("Claude no devolvió texto."))
         case .openAIAPI:
-            guard let key, !key.isEmpty else { throw AssistantError(message: "Falta la clave de API de OpenAI.") }
+            guard let key, !key.isEmpty else { throw AssistantError(message: L("Falta la clave de API de OpenAI.")) }
             let body: [String: Any] = ["model": model, "response_format": ["type": "json_object"],
                                        "messages": [["role": "system", "content": system], ["role": "user", "content": user]]]
             let json = try await post("https://api.openai.com/v1/chat/completions", headers: ["Authorization": "Bearer \(key)"], body: body)
             if let choices = json["choices"] as? [[String: Any]], let msg = choices.first?["message"] as? [String: Any], let text = msg["content"] as? String { return text }
-            throw AssistantError(message: errorText(json) ?? "GPT no devolvió texto.")
+            throw AssistantError(message: errorText(json) ?? L("GPT no devolvió texto."))
         case .ollama:
-            guard !model.isEmpty else { throw AssistantError(message: "Elige un modelo de Ollama.") }
+            guard !model.isEmpty else { throw AssistantError(message: L("Elige un modelo de Ollama.")) }
             let body: [String: Any] = ["model": model, "stream": false, "format": "json", "options": ["temperature": 0.2],
                                        "messages": [["role": "system", "content": system], ["role": "user", "content": user]]]
             let json = try await post("http://127.0.0.1:11434/api/chat", headers: [:], body: body, timeout: 300)
             if let msg = json["message"] as? [String: Any], let text = msg["content"] as? String { return text }
-            throw AssistantError(message: errorText(json) ?? "El modelo local no devolvió texto.")
+            throw AssistantError(message: errorText(json) ?? L("El modelo local no devolvió texto."))
         }
     }
 
@@ -364,13 +366,13 @@ final class AssistantStore {
     }
 
     nonisolated private static func post(_ url: String, headers: [String: String], body: [String: Any], timeout: TimeInterval = 90) async throws -> [String: Any] {
-        guard let u = URL(string: url) else { throw AssistantError(message: "Dirección no válida.") }
+        guard let u = URL(string: url) else { throw AssistantError(message: L("Dirección no válida.")) }
         var req = URLRequest(url: u); req.httpMethod = "POST"; req.timeoutInterval = timeout
         req.setValue("application/json", forHTTPHeaderField: "content-type")
         for (k, v) in headers { req.setValue(v, forHTTPHeaderField: k) }
         req.httpBody = try JSONSerialization.data(withJSONObject: body)
         let (data, _) = try await URLSession.shared.data(for: req)
-        guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw AssistantError(message: "Respuesta que no entiendo.") }
+        guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw AssistantError(message: L("Respuesta que no entiendo.")) }
         return json
     }
 
@@ -396,7 +398,7 @@ final class AssistantStore {
             let text = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
             if process.terminationStatus != 0 || text.isEmpty {
                 let why = String(decoding: errData, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-                throw AssistantError(message: why.isEmpty ? "El comando terminó sin respuesta (¿has iniciado sesión?)." : String(why.prefix(240)))
+                throw AssistantError(message: why.isEmpty ? L("El comando terminó sin respuesta (¿has iniciado sesión?).") : String(why.prefix(240)))
             }
             return text
         }.value
@@ -404,17 +406,17 @@ final class AssistantStore {
 
     /// Por qué un comando propuesto por el modelo no se acepta (nil si pasa el filtro). No es una garantía: es una red de seguridad básica
     nonisolated static func unsafeReason(_ command: String) -> String? {
-        if command.count > 300 { return "demasiado largo" }
+        if command.count > 300 { return L("demasiado largo") }
         let rules: [(String, String)] = [
-            (#"\bsudo\b"#, "usa sudo"),
-            (#"\brm\s+-[A-Za-z]*[rRfF]"#, "borra archivos con rm -r / -f"),
-            (#"\b(curl|wget)\b"#, "descarga de internet"),
-            (#"\|\s*(sudo\s+)?(ba|z|da)?sh\b"#, "ejecuta lo que recibe por tubería"),
-            (#"\b(mkfs|fdisk)\b|\bdiskutil\s+(erase|reformat|partition|secure)"#, "toca los discos"),
-            (#"\bdd\s+if="#, "usa dd"),
-            (#"\b(reboot|halt)\b|(^|[;&|]\s*)shutdown\b"#, "apaga o reinicia el Mac"),
-            (#">\s*/dev/|\bchmod\s+-R|\bchown\b"#, "cambia permisos o dispositivos"),
-            (#"\.(zshrc|zprofile|bashrc|bash_profile)\b"#, "toca archivos de arranque del shell"),
+            (#"\bsudo\b"#, L("usa sudo")),
+            (#"\brm\s+-[A-Za-z]*[rRfF]"#, L("borra archivos con rm -r / -f")),
+            (#"\b(curl|wget)\b"#, L("descarga de internet")),
+            (#"\|\s*(sudo\s+)?(ba|z|da)?sh\b"#, L("ejecuta lo que recibe por tubería")),
+            (#"\b(mkfs|fdisk)\b|\bdiskutil\s+(erase|reformat|partition|secure)"#, L("toca los discos")),
+            (#"\bdd\s+if="#, L("usa dd")),
+            (#"\b(reboot|halt)\b|(^|[;&|]\s*)shutdown\b"#, L("apaga o reinicia el Mac")),
+            (#">\s*/dev/|\bchmod\s+-R|\bchown\b"#, L("cambia permisos o dispositivos")),
+            (#"\.(zshrc|zprofile|bashrc|bash_profile)\b"#, L("toca archivos de arranque del shell")),
         ]
         for (pattern, why) in rules where command.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil { return why }
         return nil
@@ -426,7 +428,7 @@ final class AssistantStore {
     static func makeDraft(from raw: String, context: Context, base: ModoStore.Draft?) throws -> ModoStore.Draft {
         guard let start = raw.firstIndex(of: "{"), let end = raw.lastIndex(of: "}"), start < end,
               let object = try? JSONSerialization.jsonObject(with: Data(raw[start...end].utf8)) as? [String: Any]
-        else { throw AssistantError(message: "No entendí la respuesta del modelo. Prueba otra vez o con otro proveedor.") }
+        else { throw AssistantError(message: L("No entendí la respuesta del modelo. Prueba otra vez o con otro proveedor.")) }
 
         let b = base ?? ModoStore.Draft()
         func list(_ key: String, _ fallback: String) -> [String] {
@@ -443,7 +445,7 @@ final class AssistantStore {
             var out: [String] = []
             for name in list(key, fallback) where !protected.contains(name.lowercased()) {
                 if let real = installed[name.lowercased()] ?? already[name.lowercased()] { if !out.contains(real) { out.append(real) } }
-                else { notes.append("«\(name)» no está instalada y la quité.") }
+                else { notes.append(L("«%@» no está instalada y la quité.", name)) }
             }
             return out
         }
@@ -469,13 +471,13 @@ final class AssistantStore {
             guard let raw = object[key] as? String else { return fallback }
             let line = raw.replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespacesAndNewlines)
             if line.isEmpty { return "" }
-            if let why = unsafeReason(line) { notes.append("Quité un comando (\(why)): \(line.prefix(60))…"); return fallback }
+            if let why = unsafeReason(line) { notes.append(L("Quité un comando (%@): %@…", why, line.prefix(60))); return fallback }
             // «launchctl start/stop ETIQUETA»: la etiqueta tiene que existir de verdad
             let known = Set(context.services).union(context.extraServices)
             if let regex = try? NSRegularExpression(pattern: #"launchctl\s+(?:start|stop)\s+([^\s;&|]+)"#) {
                 for m in regex.matches(in: line, range: NSRange(line.startIndex..., in: line)) {
                     if let r = Range(m.range(at: 1), in: line), !known.contains(String(line[r])) {
-                        notes.append("Quité un comando: el servicio «\(line[r])» no existe."); return fallback
+                        notes.append(L("Quité un comando: el servicio «%@» no existe.", line[r])); return fallback
                     }
                 }
             }
@@ -484,7 +486,7 @@ final class AssistantStore {
         }
         d.runOnStart = command("runOnStart", b.runOnStart)
         d.runOnLeave = command("runOnLeave", b.runOnLeave)
-        if proposed { notes.append("Escribí comandos de Terminal en «Avanzado»: léelos antes de guardar, se ejecutan con tu usuario.") }
+        if proposed { notes.append(L("Escribí comandos de Terminal en «Avanzado»: léelos antes de guardar, se ejecutan con tu usuario.")) }
         // Servicios, simuladores y Ollama no los toca el asistente: se conservan como estaban
         d.error = nil
         if let note = object["note"] as? String, !note.isEmpty { notes.insert(note, at: 0) }

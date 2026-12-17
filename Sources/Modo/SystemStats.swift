@@ -13,24 +13,24 @@ enum WidgetKind: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .temp: "Temperaturas"
+        case .temp: L("Temperaturas")
         case .gpu: "GPU"
         case .cpu: "CPU"
         case .ram: "RAM"
-        case .disk: "Disco"
-        case .power: "Consumo"
-        case .modes: "Modos"
+        case .disk: L("Disco")
+        case .power: L("Consumo")
+        case .modes: L("Modos")
         }
     }
     var summary: String {
         switch self {
-        case .temp: "CPU y GPU, dos números apilados."
-        case .gpu: "Uso de la tarjeta gráfica."
-        case .cpu: "Uso del procesador, núcleos y procesos."
-        case .ram: "Memoria en uso, presión y procesos."
-        case .disk: "Espacio, lectura y escritura. Aquí está «Limpiar disco»."
-        case .power: "Vatios que gasta el Mac, historial y energía acumulada."
-        case .modes: "Cambiar de modo (Game, Code, Normal…)."
+        case .temp: L("CPU y GPU, dos números apilados.")
+        case .gpu: L("Uso de la tarjeta gráfica.")
+        case .cpu: L("Uso del procesador, núcleos y procesos.")
+        case .ram: L("Memoria en uso, presión y procesos.")
+        case .disk: L("Espacio, lectura y escritura. Aquí está «Limpiar disco».")
+        case .power: L("Vatios que gasta el Mac, historial y energía acumulada.")
+        case .modes: L("Cambiar de modo (Game, Code, Normal…).")
         }
     }
     var icon: String {
@@ -379,17 +379,17 @@ struct CoreGroup: Equatable {
 
     var title: String {
         switch name {
-        case "Efficiency": "Eficiencia"
-        case "Performance": "Rendimiento"
+        case "Efficiency": L("Eficiencia")
+        case "Performance": L("Rendimiento")
         case "Super": "Super"
         default: name
         }
     }
     var hint: String {
         switch name {
-        case "Efficiency": "tareas de fondo, gastan poco"
-        case "Performance": "tareas pesadas"
-        case "Super": "lo más exigente"
+        case "Efficiency": L("tareas de fondo, gastan poco")
+        case "Performance": L("tareas pesadas")
+        case "Super": L("lo más exigente")
         default: ""
         }
     }

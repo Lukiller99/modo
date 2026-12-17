@@ -22,7 +22,7 @@ final class PermissionsModel {
     /// Dónde está el script de Modo: si cuelga de una carpeta que macOS protege, hay que darle acceso
     func watch(scriptPath: String) {
         let home = NSHomeDirectory()
-        for (name, dir) in [("Escritorio", "Desktop"), ("Documentos", "Documents"), ("Descargas", "Downloads")] where scriptPath.hasPrefix("\(home)/\(dir)/") {
+        for (name, dir) in [(L("Escritorio"), "Desktop"), (L("Documentos"), "Documents"), (L("Descargas"), "Downloads")] where scriptPath.hasPrefix("\(home)/\(dir)/") {
             protectedFolder = (name, "\(home)/\(dir)")
         }
     }

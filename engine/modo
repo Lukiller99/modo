@@ -24,6 +24,7 @@ RESTORE_FILE="$DATA/.restore"   # apps que cerró modo; se reabren con `modo sto
 user_keep() { [[ -f "$KEEP_FILE" ]] && sed -e 's/#.*$//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' "$KEEP_FILE" | grep -v '^$'; true; }
 
 c_bold=$'\e[1m'; c_dim=$'\e[2m'; c_red=$'\e[31m'; c_grn=$'\e[32m'; c_ylw=$'\e[33m'; c_off=$'\e[0m'
+source "$ROOT/lib/i18n.zsh"   # t(): mensajes en español o inglés
 
 
 # ---- Servicios (LaunchAgents de usuario: runner de GitHub Actions, etc.) ----
@@ -39,12 +40,12 @@ svc_ci_busy() { [[ "$1" == actions.runner.* ]] && pgrep -f 'Runner\.Worker' >/de
 # svc_off <etiqueta> <dry> <hard>
 svc_off() {
   local s="$1" dry="$2" hard="$3"
-  svc_valid "$s" || { echo "  ${c_red}nombre de servicio no válido: '$s'${c_off}"; return 1 }
-  svc_loaded "$s" || { echo "${c_dim}Servicio ya apagado:${c_off} $s"; return 0 }
+  svc_valid "$s" || { echo "  ${c_red}$(t "nombre de servicio no válido"): '$s'${c_off}"; return 1 }
+  svc_loaded "$s" || { echo "${c_dim}$(t "Servicio ya apagado:")${c_off} $s"; return 0 }
   if svc_ci_busy "$s" && (( ! hard )); then
-    echo "${c_ylw}No apago $s: hay un trabajo de CI en curso${c_off} ${c_dim}(--hard para forzar)${c_off}"; return 2
+    echo "${c_ylw}$(t "No apago") $s: $(t "hay un trabajo de CI en curso")${c_off} ${c_dim}($(t "--hard para forzar"))${c_off}"; return 2
   fi
-  echo "${c_red}Apagando servicio:${c_off} $s"
+  echo "${c_red}$(t "Apagando servicio:")${c_off} $s"
   (( dry )) && return 0
   launchctl bootout "gui/$UIDN/$s" >/dev/null 2>&1
   print -r -- "$s" >> "$SERVICES_FILE"; sort -u -o "$SERVICES_FILE" "$SERVICES_FILE"
@@ -53,15 +54,15 @@ svc_off() {
 # svc_on <etiqueta> <dry>
 svc_on() {
   local s="$1" dry="$2" plist
-  svc_valid "$s" || { echo "  ${c_red}nombre de servicio no válido: '$s'${c_off}"; return 1 }
-  plist=$(svc_plist "$s") || { echo "  ${c_red}no encontré el servicio '$s' en ~/Library/LaunchAgents${c_off}"; return 1 }
-  if svc_running "$s"; then echo "${c_dim}Servicio ya encendido:${c_off} $s"; (( dry )) || svc_forget "$s"; return 0; fi
-  echo "${c_grn}Encendiendo servicio:${c_off} $s"
+  svc_valid "$s" || { echo "  ${c_red}$(t "nombre de servicio no válido"): '$s'${c_off}"; return 1 }
+  plist=$(svc_plist "$s") || { echo "  ${c_red}$(t "no encontré el servicio") '$s' $(t "en") ~/Library/LaunchAgents${c_off}"; return 1 }
+  if svc_running "$s"; then echo "${c_dim}$(t "Servicio ya encendido:")${c_off} $s"; (( dry )) || svc_forget "$s"; return 0; fi
+  echo "${c_grn}$(t "Encendiendo servicio:")${c_off} $s"
   (( dry )) && return 0
   if svc_loaded "$s"; then launchctl kickstart "gui/$UIDN/$s" >/dev/null 2>&1
   else launchctl bootstrap "gui/$UIDN" "$plist" >/dev/null 2>&1; fi
   sleep 1
-  svc_running "$s" && svc_forget "$s" || echo "  ${c_ylw}no pude confirmar que '$s' arrancó${c_off}"
+  svc_running "$s" && svc_forget "$s" || echo "  ${c_ylw}$(t "no pude confirmar que") '$s' $(t "arrancó")${c_off}"
 }
 
 # Servicios de usuario que no son de Apple: etiqueta<TAB>running|stopped
@@ -112,24 +113,24 @@ profile_file() {
 }
 
 list_profiles() {
-  echo "${c_bold}Modos disponibles:${c_off}"
+  echo "${c_bold}$(t "Modos disponibles:")${c_off}"
   local f name desc
   for f in "$PROFILES"/*.zsh(N) "$CUSTOM"/*.zsh(N); do
     name="${f:t:r}"; [[ $f == $PROFILES/* ]] && is_hidden "$name" && continue
     desc=$(zsh -c "source '$f'; print -r -- \$DESC")
-    printf "  %-10s %s%s\n" "$name" "$desc" "$([[ $f == $CUSTOM/* ]] && print -r -- ' (personalizado)')"
+    printf "  %-10s %s%s\n" "$name" "$desc" "$([[ $f == $CUSTOM/* ]] && print -r -- " $(t "(personalizado)")")"
   done
 }
 
 usage() {
   list_profiles
   echo
-  echo "Uso: modo <perfil> [--dry-run] [--hard]   |   modo status   |   modo list"
+  echo "$(t "Uso: modo <perfil> [--dry-run] [--hard]   |   modo status   |   modo list")"
 }
 
 status() {
-  echo "${c_bold}Apps abiertas ahora:${c_off}"; running_apps | cut -f2 | sed 's/^/  /'
-  echo; echo "${c_bold}Simuladores encendidos:${c_off}"
+  echo "${c_bold}$(t "Apps abiertas ahora:")${c_off}"; running_apps | cut -f2 | sed 's/^/  /'
+  echo; echo "${c_bold}$(t "Simuladores encendidos:")${c_off}"
   xcrun simctl list devices booted 2>/dev/null | grep -E "Booted" | sed 's/^ */  /' || true
 }
 
@@ -137,7 +138,7 @@ apply() {
   local name="$1" dry=0 hard=0; shift
   for a in "$@"; do [[ $a == --dry-run ]] && dry=1; [[ $a == --hard ]] && hard=1; done
   local file; file=$(profile_file "$name")
-  [[ -n "$file" ]] || { echo "${c_red}No existe el modo '$name'.${c_off}"; echo; list_profiles; exit 1; }
+  [[ -n "$file" ]] || { echo "${c_red}$(t "No existe el modo") '$name'.${c_off}"; echo; list_profiles; exit 1; }
 
   # Si venimos de otro modo que tenga on_leave (p. ej. "ia"), límpialo antes de cambiar
   if [[ -f "$DATA/.current" ]]; then
@@ -145,7 +146,7 @@ apply() {
     local pf; pf=$(profile_file "$prev")
     if [[ "$prev" != "$name" && -n "$pf" ]]; then
       if zsh -c "ROOT='$ROOT'; DATA='$DATA'; source '$pf'; (( \$+functions[on_leave] ))" 2>/dev/null; then
-        echo "${c_dim}Saliendo de '$prev'…${c_off}"
+        echo "${c_dim}$(t "Saliendo de") '$prev'…${c_off}"
         (( dry )) || zsh -c "ROOT='$ROOT'; DATA='$DATA'; source '$pf'; on_leave"
       fi
     fi
@@ -155,8 +156,8 @@ apply() {
   DESC=""; KEEP=(); OPEN=(); URLS=(); SIMS=(); SERVICES_ON=(); SERVICES_OFF=(); SHUTDOWN_SIMS=1; KEEP_AWAKE=0; FOCUS_SHORTCUT=""; CLOSE_OTHERS=1; RESTORE_APPS=0
   source "$file"
 
-  (( dry )) && echo "${c_ylw}[dry-run] no se toca nada${c_off}"
-  echo "${c_bold}▶ Modo: $name${c_off} ${c_dim}— $DESC${c_off}"
+  (( dry )) && echo "${c_ylw}[dry-run] $(t "no se toca nada")${c_off}"
+  echo "${c_bold}▶ $(t "Modo:") $name${c_off} ${c_dim}— $DESC${c_off}"
 
   # 1) cerrar lo que no pertenece al modo
   local app bid ukeep=(${(f)"$(user_keep)"}) protected=(${(f)"$(to_ids "${ALWAYS_KEEP[@]}" "${ukeep[@]}" "${KEEP[@]}" "${OPEN[@]}")"}) to_quit=() quit_ids=()
@@ -166,7 +167,7 @@ apply() {
   done < <( (( CLOSE_OTHERS )) && running_apps )
 
   if (( ${#to_quit} )); then
-    echo "${c_red}Cerrando:${c_off} ${(j:, :)to_quit}"
+    echo "${c_red}$(t "Cerrando:")${c_off} ${(j:, :)to_quit}"
     if (( ! dry )); then
       # apuntar lo que se cierra para poder reabrirlo después (se acumula entre modos)
       local i; for i in {1..${#quit_ids}}; do print -r -- "${quit_ids[i]}"$'\t'"${to_quit[i]}" >> "$RESTORE_FILE"; done
@@ -178,31 +179,31 @@ apply() {
       while IFS=$'\t' read -r bid app; do in_list "$bid" "${quit_ids[@]}" && still+=("$app"); done < <(running_apps)
       if (( ${#still} )); then
         if (( hard )); then
-          echo "${c_red}Forzando:${c_off} ${(j:, :)still}"
+          echo "${c_red}$(t "Forzando:")${c_off} ${(j:, :)still}"
           for app in "${still[@]}"; do pkill -x "$app" 2>/dev/null; done
         else
-          echo "${c_ylw}Siguen abiertas (probable diálogo de guardar):${c_off} ${(j:, :)still}  ${c_dim}→ usa --hard para forzar${c_off}"
+          echo "${c_ylw}$(t "Siguen abiertas (probable diálogo de guardar):")${c_off} ${(j:, :)still}  ${c_dim}$(t "→ usa --hard para forzar")${c_off}"
         fi
       fi
     fi
   else
-    echo "${c_grn}Nada que cerrar.${c_off}"
+    echo "${c_grn}$(t "Nada que cerrar.")${c_off}"
   fi
 
   # 1b) modo "normal": volver a lo de siempre (reabrir las apps que cerró otro modo y encender sus servicios)
   if (( RESTORE_APPS )); then
-    if (( dry )); then echo "${c_grn}Reabriría:${c_off} las apps y servicios que cerró el modo anterior"
+    if (( dry )); then echo "${c_grn}$(t "Reabriría:")${c_off} $(t "las apps y servicios que cerró el modo anterior")"
     else restore_services; restore_apps; fi
   fi
 
   # 2) simuladores
   if (( SHUTDOWN_SIMS )) && (( ${#SIMS} == 0 )); then
-    echo "Apagando simuladores iOS"
+    echo "$(t "Apagando simuladores iOS")"
     (( dry )) || xcrun simctl shutdown all >/dev/null 2>&1
   fi
   local sim
   for sim in "${SIMS[@]}"; do
-    echo "${c_grn}Simulador:${c_off} $sim"
+    echo "${c_grn}$(t "Simulador:")${c_off} $sim"
     (( dry )) || { xcrun simctl boot "$sim" >/dev/null 2>&1; }
   done
   (( ${#SIMS} )) && { (( dry )) || open -a Simulator; }
@@ -214,8 +215,8 @@ apply() {
 
   # 3) abrir apps y URLs
   for app in "${OPEN[@]}"; do
-    echo "${c_grn}Abriendo:${c_off} $app"
-    (( dry )) || open -a "$app" 2>/dev/null || echo "  ${c_red}no encontré '$app'${c_off}"
+    echo "${c_grn}$(t "Abriendo:")${c_off} $app"
+    (( dry )) || open -a "$app" 2>/dev/null || echo "  ${c_red}$(t "no encontré") '$app'${c_off}"
   done
   for u in "${URLS[@]}"; do
     echo "${c_grn}URL:${c_off} $u"
@@ -224,29 +225,29 @@ apply() {
 
   # 4) extras
   if (( KEEP_AWAKE )); then
-    echo "Manteniendo el Mac despierto mientras dure el modo (caffeinate)"
+    echo "$(t "Manteniendo el Mac despierto mientras dure el modo (caffeinate)")"
     (( dry )) || { pkill -x caffeinate 2>/dev/null; nohup caffeinate -dims >/dev/null 2>&1 & disown; }
   else
     (( dry )) || pkill -x caffeinate 2>/dev/null
   fi
   if [[ -n "$FOCUS_SHORTCUT" ]]; then
-    echo "Atajo de Shortcuts: $FOCUS_SHORTCUT"
-    (( dry )) || shortcuts run "$FOCUS_SHORTCUT" >/dev/null 2>&1 || echo "  ${c_ylw}no existe el atajo '$FOCUS_SHORTCUT'${c_off}"
+    echo "$(t "Atajo de Shortcuts:") $FOCUS_SHORTCUT"
+    (( dry )) || shortcuts run "$FOCUS_SHORTCUT" >/dev/null 2>&1 || echo "  ${c_ylw}$(t "no existe el atajo") '$FOCUS_SHORTCUT'${c_off}"
   fi
-  (( $+functions[on_start] )) && { echo "Ejecutando on_start"; (( dry )) || on_start; }
+  (( $+functions[on_start] )) && { echo "$(t "Ejecutando") on_start"; (( dry )) || on_start; }
 
   (( dry )) || echo "$name" > "$DATA/.current"
-  echo "${c_grn}✔ listo${c_off}"
+  echo "${c_grn}✔ $(t "listo")${c_off}"
 }
 
 # Reabre (en segundo plano) las apps que cerró modo
 restore_apps() {
-  [[ -s "$RESTORE_FILE" ]] || { echo "No hay apps que reabrir."; rm -f "$RESTORE_FILE"; return; }
+  [[ -s "$RESTORE_FILE" ]] || { echo "$(t "No hay apps que reabrir.")"; rm -f "$RESTORE_FILE"; return; }
   local running bid app; running=$(running_apps | cut -f1)
   while IFS=$'\t' read -r bid app; do
     [[ -z "$bid" ]] && continue
     print -r -- "$running" | grep -qxF "$bid" && continue
-    echo "${c_grn}Reabriendo:${c_off} $app"; open -g -b "$bid" 2>/dev/null
+    echo "${c_grn}$(t "Reabriendo:")${c_off} $app"; open -g -b "$bid" 2>/dev/null
   done < "$RESTORE_FILE"
   rm -f "$RESTORE_FILE"
 }
@@ -262,12 +263,12 @@ case "${1:-}" in
       for f in "$CUSTOM"/*.zsh(N); do print -r -- "${f:t:r}"$'\t'"$(zsh -c "source '$f'; print -r -- \$DESC")"$'\t'custom; done
     else list_profiles; fi ;;
   hide)   # borrar un modo de fábrica: se oculta (el archivo no se toca) y `modo unhide` lo recupera
-    [[ -f "$PROFILES/${2:-}.zsh" ]] || { echo "No hay un modo de fábrica llamado '${2:-}'."; exit 1; }
-    mkdir -p "$DATA"; is_hidden "$2" || print -r -- "$2" >> "$HIDDEN"; echo "oculto: $2" ;;
-  unhide) rm -f "$HIDDEN"; echo "Modos de fábrica recuperados." ;;
+    [[ -f "$PROFILES/${2:-}.zsh" ]] || { echo "$(t "No hay un modo de fábrica llamado") '${2:-}'."; exit 1; }
+    mkdir -p "$DATA"; is_hidden "$2" || print -r -- "$2" >> "$HIDDEN"; echo "$(t "oculto:") $2" ;;
+  unhide) rm -f "$HIDDEN"; echo "$(t "Modos de fábrica recuperados.")" ;;
   hidden) [[ -f "$HIDDEN" ]] && cat "$HIDDEN" || true ;;
   show)   # campos de un perfil para el editor de la app: CLAVE=valor (listas separadas por «|»); EDITOR=1 si lo generó la app
-    f=$(profile_file "${2:-}"); [[ -n "$f" ]] || { echo "No existe el modo '${2:-}'."; exit 1; }
+    f=$(profile_file "${2:-}"); [[ -n "$f" ]] || { echo "$(t "No existe el modo") '${2:-}'."; exit 1; }
     zsh -c "ROOT='$ROOT'; DATA='$DATA'; typeset -ga KEEP OPEN URLS SERVICES_ON SERVICES_OFF; DESC=''; KEEP=(); OPEN=(); URLS=(); SERVICES_ON=(); SERVICES_OFF=(); SHUTDOWN_SIMS=1; KEEP_AWAKE=0; source '$f'
       print -r -- \"DESC=\$DESC\"; print -r -- \"KEEP=\${(j:|:)KEEP}\"; print -r -- \"OPEN=\${(j:|:)OPEN}\"; print -r -- \"URLS=\${(j:|:)URLS}\"; print -r -- \"SERVICES_ON=\${(j:|:)SERVICES_ON}\"; print -r -- \"SERVICES_OFF=\${(j:|:)SERVICES_OFF}\"
       print -r -- \"KEEP_AWAKE=\$KEEP_AWAKE\"; print -r -- \"SHUTDOWN_SIMS=\$SHUTDOWN_SIMS\"; print -r -- \"OLLAMA=\${MODO_OLLAMA:-}\"; print -r -- \"FREEOLLAMA=\${MODO_FREE_OLLAMA:-}\"; print -r -- \"MUTE=\${MODO_MUTE:-}\"; print -r -- \"RUN_START=\${MODO_RUN_START:-}\"; print -r -- \"RUN_LEAVE=\${MODO_RUN_LEAVE:-}\"" 
@@ -278,17 +279,17 @@ case "${1:-}" in
       prev=$(<"$DATA/.current")
       pf=$(profile_file "$prev")
       if [[ -n "$pf" ]] && zsh -c "ROOT='$ROOT'; DATA='$DATA'; source '$pf'; (( \$+functions[on_leave] ))" 2>/dev/null; then
-        echo "Deteniendo '$prev'…"; zsh -c "ROOT='$ROOT'; DATA='$DATA'; source '$pf'; on_leave"
+        echo "$(t "Deteniendo") '$prev'…"; zsh -c "ROOT='$ROOT'; DATA='$DATA'; source '$pf'; on_leave"
       fi
-      rm -f "$DATA/.current"; echo "${c_grn}✔ detenido${c_off}"
-    else echo "No hay ningún modo activo."; fi
+      rm -f "$DATA/.current"; echo "${c_grn}✔ $(t "detenido")${c_off}"
+    else echo "$(t "No hay ningún modo activo.")"; fi
     restore_services; restore_apps ;;
   restore) restore_services; restore_apps ;;
   autostart)   # abre la app de Modo al iniciar sesión (LaunchAgent local.modo.autostart)
     AGENT="$HOME/Library/LaunchAgents/local.modo.autostart.plist"; APP="$ROOT/ModoApp/Modo.app"; [[ "$ROOT" == *.app/* ]] && APP="${ROOT%%.app/*}.app"   # dentro de Modo.app, la propia app
     case "${2:-status}" in
       on)
-        [[ -d "$APP" ]] || { echo "${c_red}No encuentro $APP${c_off}"; exit 1; }
+        [[ -d "$APP" ]] || { echo "${c_red}$(t "No encuentro") $APP${c_off}"; exit 1; }
         mkdir -p "${AGENT:h}"
         cat > "$AGENT" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -299,17 +300,17 @@ case "${1:-}" in
   <key>RunAtLoad</key><true/>
 </dict></plist>
 PLIST
-        launchctl bootout "gui/$UIDN/local.modo.autostart" >/dev/null 2>&1; launchctl bootstrap "gui/$UIDN" "$AGENT" && echo "${c_grn}✔ Modo se abrirá al iniciar sesión${c_off}" ;;
-      off) launchctl bootout "gui/$UIDN/local.modo.autostart" >/dev/null 2>&1; rm -f "$AGENT"; echo "Modo ya no se abre al iniciar sesión." ;;
-      *) [[ -f "$AGENT" ]] && echo "Arranque automático: activado" || echo "Arranque automático: apagado" ;;
+        launchctl bootout "gui/$UIDN/local.modo.autostart" >/dev/null 2>&1; launchctl bootstrap "gui/$UIDN" "$AGENT" && echo "${c_grn}✔ $(t "Modo se abrirá al iniciar sesión")${c_off}" ;;
+      off) launchctl bootout "gui/$UIDN/local.modo.autostart" >/dev/null 2>&1; rm -f "$AGENT"; echo "$(t "Modo ya no se abre al iniciar sesión.")" ;;
+      *) [[ -f "$AGENT" ]] && echo "$(t "Arranque automático: activado")" || echo "$(t "Arranque automático: apagado")" ;;
     esac ;;
   services)
     case "${2:-}" in
       on)  svc_on  "${3:-}" 0 ;;
       off) svc_off "${3:-}" 0 "${${4:+1}:-0}" ;;
       --plain) list_services ;;
-      *) echo "${c_bold}Servicios de usuario:${c_off}"; list_services | awk -F'\t' '{printf "  %-8s %s\n", ($2=="running"?"● activo":"○ apagado"), $1}' ;;
+      *) echo "${c_bold}$(t "Servicios de usuario:")${c_off}"; list_services | awk -F'\t' -v on="$(t '● activo')" -v off="$(t '○ apagado')" '{printf "  %-8s %s\n", ($2=="running"?on:off), $1}' ;;
     esac ;;
-  status) [[ -f "$DATA/.current" ]] && echo "Modo actual: $(<"$DATA/.current")"; status ;;
+  status) [[ -f "$DATA/.current" ]] && echo "$(t "Modo actual:") $(<"$DATA/.current")"; status ;;
   *) apply "$@" ;;
 esac

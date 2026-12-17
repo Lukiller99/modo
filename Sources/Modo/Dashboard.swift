@@ -243,13 +243,13 @@ struct DashboardPane: View {
         HStack(spacing: 16) {
             macIcon(i)
             VStack(alignment: .leading, spacing: 4) {
-                Text(i.chip.isEmpty ? "Este Mac" : "\(i.modelName) (\(i.chipShort))").font(.system(size: 24, weight: .bold))
-                Text("\(i.macOS) · encendido hace \(uptimeText())").font(.callout).foregroundStyle(.secondary)
+                Text(i.chip.isEmpty ? L("Este Mac") : "\(i.modelName) (\(i.chipShort))").font(.system(size: 24, weight: .bold))
+                Text(L("%@ · encendido hace %@", i.macOS, uptimeText())).font(.callout).foregroundStyle(.secondary)
             }
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 6) {
-                Chip(text: "\(formatBytes(i.memory, memory: true)) de memoria", tint: Theme.ram)
-                Chip(text: "\(i.logicalCores) núcleos", tint: Theme.cpu)
+                Chip(text: L("%@ de memoria", formatBytes(i.memory, memory: true)), tint: Theme.ram)
+                Chip(text: L("%@ núcleos", i.logicalCores), tint: Theme.cpu)
             }
         }
     }
@@ -265,15 +265,15 @@ struct DashboardPane: View {
         let fan = stats.fans.first
         return LazyVGrid(columns: [GridItem(.adaptive(minimum: 176, maximum: 330), spacing: 10, alignment: .top)], spacing: 10) {
             LiveCard(title: "CPU", value: percent(cpu), caption: peakNote(stats.cpuHistory), tint: Theme.cpu, series: [(stats.cpuHistory, Theme.cpu)])
-            LiveCard(title: "Memoria", value: percent(ram), caption: "\(formatBytes(stats.ram.app + stats.ram.wired + stats.ram.compressed, memory: true)) en uso", tint: Theme.ram, series: [(stats.ramHistory, Theme.ram)])
+            LiveCard(title: L("Memoria"), value: percent(ram), caption: L("%@ en uso", formatBytes(stats.ram.app + stats.ram.wired + stats.ram.compressed, memory: true)), tint: Theme.ram, series: [(stats.ramHistory, Theme.ram)])
             LiveCard(title: "GPU", value: percent(gpu), caption: peakNote(stats.gpuHistory), tint: Theme.gpu, series: [(stats.gpuHistory, Theme.gpu)])
-            LiveCard(title: "Disco", value: percent(ssd), caption: "\(formatBytes(stats.disk.free)) libres", tint: Theme.disk,
+            LiveCard(title: L("Disco"), value: percent(ssd), caption: L("%@ libres", formatBytes(stats.disk.free)), tint: Theme.disk,
                      series: [(stats.writeHistory, Theme.temp), (stats.readHistory, Theme.cpu)], maxValue: peak)
-            LiveCard(title: "Temperatura", value: degrees(stats.reading.cpuTemp), caption: "CPU \(degrees(stats.reading.coreTemp)) · GPU \(degrees(stats.reading.gpuTemp))", tint: Theme.temp)
-            LiveCard(title: "Consumo", value: stats.reading.power.map { String(format: "%.1f W", $0) } ?? "—", caption: "Promedio \(String(format: "%.1f", stats.powerAvg)) W", tint: Theme.power,
+            LiveCard(title: L("Temperatura"), value: degrees(stats.reading.cpuTemp), caption: "CPU \(degrees(stats.reading.coreTemp)) · GPU \(degrees(stats.reading.gpuTemp))", tint: Theme.temp)
+            LiveCard(title: L("Consumo"), value: stats.reading.power.map { String(format: "%.1f W", $0) } ?? "—", caption: L("Promedio %@ W", String(format: "%.1f", stats.powerAvg)), tint: Theme.power,
                      series: [(stats.powerHistory, Theme.power)], maxValue: max(stats.powerHistory.max() ?? 10, 10))
-            LiveCard(title: "Energía hoy", value: formatEnergy(stats.energyToday), caption: "≈ \(String(format: "%.1f", stats.powerAvg * 24 * 30 / 1000)) kWh al mes", tint: Theme.power)
-            LiveCard(title: "Ventilador", value: fan.map { "\(Int($0.rpm.rounded()))" } ?? "—", caption: fan.map { $0.manual ? "RPM · manual" : "RPM · automático" } ?? "Sin ventilador", tint: Theme.cpu)
+            LiveCard(title: L("Energía hoy"), value: formatEnergy(stats.energyToday), caption: L("≈ %@ kWh al mes", String(format: "%.1f", stats.powerAvg * 24 * 30 / 1000)), tint: Theme.power)
+            LiveCard(title: L("Ventilador"), value: fan.map { "\(Int($0.rpm.rounded()))" } ?? "—", caption: fan.map { $0.manual ? L("RPM · manual") : L("RPM · automático") } ?? L("Sin ventilador"), tint: Theme.cpu)
         }
     }
 
@@ -284,8 +284,8 @@ struct DashboardPane: View {
         let cards: [AnyView] = [
             AnyView(processor(i)), AnyView(memory(i)), AnyView(storage(i)), AnyView(graphics(i)),
             AnyView(sensors), AnyView(thisMac(i)),
-            AnyView(DashCard(title: "Procesos · CPU", icon: "cpu", tint: Theme.cpu) { ProcessBars(rows: cpuRows, tint: Theme.cpu, closable: false) { String(format: "%.1f%%", $0) } }),
-            AnyView(DashCard(title: "Procesos · Memoria", icon: "memorychip", tint: Theme.ram) { ProcessBars(rows: ramRows, tint: Theme.ram) { formatBytes($0, memory: true) } }),
+            AnyView(DashCard(title: L("Procesos · CPU"), icon: "cpu", tint: Theme.cpu) { ProcessBars(rows: cpuRows, tint: Theme.cpu, closable: false) { String(format: "%.1f%%", $0) } }),
+            AnyView(DashCard(title: L("Procesos · Memoria"), icon: "memorychip", tint: Theme.ram) { ProcessBars(rows: ramRows, tint: Theme.ram) { formatBytes($0, memory: true) } }),
         ]
         let rows = stride(from: 0, to: cards.count, by: columns).map { Array(cards[$0 ..< min($0 + columns, cards.count)]) }
         return Grid(alignment: .topLeading, horizontalSpacing: 14, verticalSpacing: 14) {
@@ -306,21 +306,21 @@ struct DashboardPane: View {
         getloadavg(&load, 3)
         let idle = max(0, 1 - stats.cpuUser - stats.cpuSystem)
         let kinds = stats.coreGroups.map { "\($0.count) \($0.title.lowercased())" }.joined(separator: " · ")
-        return DashCard(title: "Procesador", icon: "cpu", tint: Theme.cpu) {
+        return DashCard(title: L("Procesador"), icon: "cpu", tint: Theme.cpu) {
             VStack(alignment: .leading, spacing: 9) {
                 DetailRow(label: "Chip", value: i.chip)
-                DetailRow(label: "Núcleos", value: "\(i.physicalCores) físicos, \(i.logicalCores) hilos")
-                if !kinds.isEmpty { DetailRow(label: "Tipos", value: kinds) }
-                SplitBar(parts: [("Usuario", stats.cpuUser, Theme.cpu), ("Sistema", stats.cpuSystem, Theme.temp), ("Libre", idle, Color.secondary.opacity(0.45))])
+                DetailRow(label: L("Núcleos"), value: L("%@ físicos, %@ hilos", i.physicalCores, i.logicalCores))
+                if !kinds.isEmpty { DetailRow(label: L("Tipos"), value: kinds) }
+                SplitBar(parts: [(L("Usuario"), stats.cpuUser, Theme.cpu), (L("Sistema"), stats.cpuSystem, Theme.temp), (L("Libre"), idle, Color.secondary.opacity(0.45))])
                     .padding(.vertical, 2)
-                DetailRow(label: "Carga 1 · 5 · 15 min", value: String(format: "%.2f · %.2f · %.2f", load[0], load[1], load[2]))
-                DetailRow(label: "Temperatura", value: degrees(stats.reading.cpuTemp), tint: Theme.temp)
+                DetailRow(label: L("Carga 1 · 5 · 15 min"), value: String(format: "%.2f · %.2f · %.2f", load[0], load[1], load[2]))
+                DetailRow(label: L("Temperatura"), value: degrees(stats.reading.cpuTemp), tint: Theme.temp)
             }
         }
     }
 
     private var cores: some View {
-        stats.cores.isEmpty ? AnyView(EmptyView()) : AnyView(DashCard(title: "Núcleos", icon: "square.grid.3x3.fill", tint: Theme.cpu) {
+        stats.cores.isEmpty ? AnyView(EmptyView()) : AnyView(DashCard(title: L("Núcleos"), icon: "square.grid.3x3.fill", tint: Theme.cpu) {
             CoreHeat(cores: stats.cores, groups: stats.coreGroups, framed: false)
         })
     }
@@ -329,15 +329,15 @@ struct DashboardPane: View {
 
     private func memory(_ i: MacInfo) -> some View {
         let r = stats.ram
-        let pressure = r.pressure >= 4 ? "Crítica" : r.pressure >= 2 ? "Aviso" : "Normal"
-        return DashCard(title: "Memoria", icon: "memorychip", tint: Theme.ram) {
+        let pressure = r.pressure >= 4 ? L("Crítica") : r.pressure >= 2 ? L("Aviso") : L("Normal")
+        return DashCard(title: L("Memoria"), icon: "memorychip", tint: Theme.ram) {
             VStack(alignment: .leading, spacing: 9) {
-                DetailRow(label: "Instalada", value: formatBytes(i.memory, memory: true))
-                SplitBar(parts: [("Apps", r.total > 0 ? r.app / r.total : 0, Theme.cpu), ("Cableada", r.total > 0 ? r.wired / r.total : 0, Theme.temp),
-                                 ("Comprimida", r.total > 0 ? r.compressed / r.total : 0, Theme.gpu)]).padding(.vertical, 2)
-                DetailRow(label: "Libre", value: formatBytes(r.free, memory: true))
-                DetailRow(label: "Presión", value: pressure, tint: r.pressure >= 2 ? Theme.warn : Theme.good)
-                DetailRow(label: "Swap", value: formatBytes(r.swapUsed, memory: true))
+                DetailRow(label: L("Instalada"), value: formatBytes(i.memory, memory: true))
+                SplitBar(parts: [(L("Apps"), r.total > 0 ? r.app / r.total : 0, Theme.cpu), (L("Cableada"), r.total > 0 ? r.wired / r.total : 0, Theme.temp),
+                                 (L("Comprimida"), r.total > 0 ? r.compressed / r.total : 0, Theme.gpu)]).padding(.vertical, 2)
+                DetailRow(label: L("Libre"), value: formatBytes(r.free, memory: true))
+                DetailRow(label: L("Presión"), value: pressure, tint: r.pressure >= 2 ? Theme.warn : Theme.good)
+                DetailRow(label: L("Swap"), value: formatBytes(r.swapUsed, memory: true))
             }
         }
     }
@@ -345,14 +345,14 @@ struct DashboardPane: View {
     private func storage(_ i: MacInfo) -> some View {
         let d = stats.disk
         let used = stats.reading.ssd ?? 0
-        return DashCard(title: "Almacenamiento", icon: "internaldrive", tint: Theme.disk) {
+        return DashCard(title: L("Almacenamiento"), icon: "internaldrive", tint: Theme.disk) {
             VStack(alignment: .leading, spacing: 9) {
                 DetailRow(label: i.volumeName, value: formatBytes(d.total))
-                SplitBar(parts: [("Usado", used, Theme.disk), ("Libre", 1 - used, Color.secondary.opacity(0.45))]).padding(.vertical, 2)
-                DetailRow(label: "Lectura ahora", value: formatRate(d.readRate))
-                DetailRow(label: "Escritura ahora", value: formatRate(d.writeRate))
-                DetailRow(label: "Total leído · escrito", value: "\(formatBytes(d.totalRead)) · \(formatBytes(d.totalWritten))")
-                DetailRow(label: "Temperatura SSD", value: degrees(stats.reading.ssdTemp), tint: Theme.temp)
+                SplitBar(parts: [(L("Usado"), used, Theme.disk), (L("Libre"), 1 - used, Color.secondary.opacity(0.45))]).padding(.vertical, 2)
+                DetailRow(label: L("Lectura ahora"), value: formatRate(d.readRate))
+                DetailRow(label: L("Escritura ahora"), value: formatRate(d.writeRate))
+                DetailRow(label: L("Total leído · escrito"), value: "\(formatBytes(d.totalRead)) · \(formatBytes(d.totalWritten))")
+                DetailRow(label: L("Temperatura SSD"), value: degrees(stats.reading.ssdTemp), tint: Theme.temp)
             }
         }
     }
@@ -361,14 +361,14 @@ struct DashboardPane: View {
 
     private func graphics(_ i: MacInfo) -> some View {
         let g = stats.gpuDetail
-        return DashCard(title: "Gráficos y pantalla", icon: "display", tint: Theme.gpu) {
+        return DashCard(title: L("Gráficos y pantalla"), icon: "display", tint: Theme.gpu) {
             VStack(alignment: .leading, spacing: 9) {
-                DetailRow(label: "GPU", value: i.gpuCores.map { "\(i.chip) · \($0) núcleos" } ?? i.chip)
-                DetailRow(label: "Uso · renderizado", value: "\(percent(stats.reading.gpu ?? 0)) · \(percent(g.renderer))")
-                DetailRow(label: "Memoria asignada", value: formatBytes(g.memory, memory: true))
+                DetailRow(label: "GPU", value: i.gpuCores.map { L("%@ · %@ núcleos", i.chip, $0) } ?? i.chip)
+                DetailRow(label: L("Uso · renderizado"), value: "\(percent(stats.reading.gpu ?? 0)) · \(percent(g.renderer))")
+                DetailRow(label: L("Memoria asignada"), value: formatBytes(g.memory, memory: true))
                 if !i.displays.isEmpty { Divider() }
                 ForEach(i.displays) { d in
-                    DetailRow(label: d.name + (d.isMain ? " (principal)" : ""), value: "\(d.width)×\(d.height) · \(d.hz) Hz")
+                    DetailRow(label: d.name + (d.isMain ? L(" (principal)") : ""), value: "\(d.width)×\(d.height) · \(d.hz) Hz")
                 }
             }
         }
@@ -377,16 +377,16 @@ struct DashboardPane: View {
     private var sensors: some View {
         let die = stats.sensors.filter { $0.name.contains("tdie") }.map(\.value)
         let fan = stats.fans.first
-        return DashCard(title: "Sensores", icon: "thermometer.medium", tint: Theme.temp) {
+        return DashCard(title: L("Sensores"), icon: "thermometer.medium", tint: Theme.temp) {
             VStack(alignment: .leading, spacing: 9) {
-                DetailRow(label: "Chip (media)", value: degrees(stats.reading.cpuTemp), tint: Theme.temp)
-                DetailRow(label: "Chip, más caliente · más frío", value: "\(degrees(die.max())) · \(degrees(die.min()))")
+                DetailRow(label: L("Chip (media)"), value: degrees(stats.reading.cpuTemp), tint: Theme.temp)
+                DetailRow(label: L("Chip, más caliente · más frío"), value: "\(degrees(die.max())) · \(degrees(die.min()))")
                 DetailRow(label: "SSD", value: degrees(stats.reading.ssdTemp))
                 if let fan {
-                    DetailRow(label: "Ventilador", value: "\(Int(fan.rpm.rounded())) RPM")
-                    DetailRow(label: "Rango del ventilador", value: "\(Int(fan.minRPM))–\(Int(fan.maxRPM)) RPM")
+                    DetailRow(label: L("Ventilador"), value: "\(Int(fan.rpm.rounded())) RPM")
+                    DetailRow(label: L("Rango del ventilador"), value: "\(Int(fan.minRPM))–\(Int(fan.maxRPM)) RPM")
                 }
-                DisclosureGroup("Todos los sensores (\(stats.sensors.count))") {
+                DisclosureGroup(L("Todos los sensores (%@)", stats.sensors.count)) {
                     VStack(spacing: 5) {
                         ForEach(stats.sensors.sorted { $0.value > $1.value }, id: \.name) { s in
                             HStack {
@@ -405,21 +405,21 @@ struct DashboardPane: View {
     // MARK: Este Mac
 
     private func thisMac(_ i: MacInfo) -> some View {
-        DashCard(title: "Este Mac", icon: "info.circle", tint: Theme.accent) {
+        DashCard(title: L("Este Mac"), icon: "info.circle", tint: Theme.accent) {
             VStack(alignment: .leading, spacing: 9) {
-                DetailRow(label: "Modelo", value: i.modelName)
-                DetailRow(label: "Identificador", value: i.modelID)
+                DetailRow(label: L("Modelo"), value: i.modelName)
+                DetailRow(label: L("Identificador"), value: i.modelID)
                 DetailRow(label: "Chip", value: i.chip)
-                DetailRow(label: "Sistema", value: i.macOS)
+                DetailRow(label: L("Sistema"), value: i.macOS)
                 HStack(alignment: .firstTextBaseline) {
-                    Text("Número de serie").foregroundStyle(.secondary).font(.callout)
+                    Text(L("Número de serie")).foregroundStyle(.secondary).font(.callout)
                     Spacer()
                     // Oculto por defecto: es un dato que no conviene dejar a la vista
                     Text(showSerial || i.serial.count < 5 ? i.serial : String(repeating: "•", count: i.serial.count - 4) + i.serial.suffix(4))
                         .font(.callout.weight(.medium)).monospacedDigit()
-                    Button(showSerial ? "Ocultar" : "Mostrar") { showSerial.toggle() }.buttonStyle(.plain).font(.caption).foregroundStyle(Theme.accent)
+                    Button(showSerial ? L("Ocultar") : L("Mostrar")) { showSerial.toggle() }.buttonStyle(.plain).font(.caption).foregroundStyle(Theme.accent)
                 }
-                DetailRow(label: "Encendido desde hace", value: uptimeText())
+                DetailRow(label: L("Encendido desde hace"), value: uptimeText())
             }
         }
     }

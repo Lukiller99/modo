@@ -145,9 +145,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
     private func showContextMenu(for kind: WidgetKind, button: NSStatusBarButton) {
         let menu = NSMenu()
-        let panel = NSMenuItem(title: "Panel de control…", action: #selector(openPanel), keyEquivalent: "")
+        let panel = NSMenuItem(title: L("Panel de control…"), action: #selector(openPanel), keyEquivalent: "")
         panel.target = self
-        let quit = NSMenuItem(title: "Salir de Modo", action: #selector(quit), keyEquivalent: "")
+        let quit = NSMenuItem(title: L("Salir de Modo"), action: #selector(quit), keyEquivalent: "")
         quit.target = self
         menu.addItem(panel); menu.addItem(.separator()); menu.addItem(quit)
         items[kind]?.menu = menu

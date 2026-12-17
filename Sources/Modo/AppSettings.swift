@@ -8,9 +8,11 @@ enum AccentChoice: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .indigo: "Índigo"
-        case .oceano: "Océano"
-        default: rawValue.capitalized
+        case .indigo: L("Índigo")
+        case .salvia: L("Salvia")
+        case .oceano: L("Océano")
+        case .arcilla: L("Arcilla")
+        case .grafito: L("Grafito")
         }
     }
 
@@ -42,7 +44,7 @@ enum AccentChoice: String, CaseIterable, Identifiable {
 enum AppearanceChoice: String, CaseIterable, Identifiable {
     case auto, claro, oscuro
     var id: String { rawValue }
-    var title: String { self == .auto ? "Automático" : rawValue.capitalized }
+    var title: String { switch self { case .auto: L("Automático"); case .claro: L("Claro"); case .oscuro: L("Oscuro") } }
     var nsAppearance: NSAppearance? {
         switch self {
         case .auto: nil
@@ -56,14 +58,14 @@ enum AppearanceChoice: String, CaseIterable, Identifiable {
 enum StatsStyle: String, CaseIterable, Identifiable {
     case apilado, compacto
     var id: String { rawValue }
-    var title: String { self == .apilado ? "Apilado" : "Compacto" }
+    var title: String { self == .apilado ? L("Apilado") : L("Compacto") }
 }
 
 /// Espacio alrededor de cada número en la barra de menú
 enum StatsSpacing: String, CaseIterable, Identifiable {
     case compacto, normal, amplio
     var id: String { rawValue }
-    var title: String { rawValue.capitalized }
+    var title: String { switch self { case .compacto: L("Compacto"); case .normal: L("Normal"); case .amplio: L("Amplio") } }
     /// Margen a cada lado de cada widget, en puntos
     var padding: CGFloat { switch self { case .compacto: 2; case .normal: 8; case .amplio: 14 } }
 }
@@ -74,11 +76,11 @@ enum StatsColor: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .automatico: "Automático"
-        case .porDato: "Por dato"
-        case .segunCarga: "Según la carga"
-        case .acento: "Color de acento"
-        case .blanco: "Blanco"
+        case .automatico: L("Automático")
+        case .porDato: L("Por dato")
+        case .segunCarga: L("Según la carga")
+        case .acento: L("Color de acento")
+        case .blanco: L("Blanco")
         }
     }
 }
@@ -87,7 +89,7 @@ enum StatsColor: String, CaseIterable, Identifiable {
 enum StatsFont: String, CaseIterable, Identifiable {
     case redondeada, sistema, monoespaciada, serif
     var id: String { rawValue }
-    var title: String { rawValue.capitalized }
+    var title: String { switch self { case .redondeada: L("Redondeada"); case .sistema: L("Sistema"); case .monoespaciada: L("Monoespaciada"); case .serif: L("Serif") } }
     var design: Font.Design { switch self { case .redondeada: .rounded; case .sistema: .default; case .monoespaciada: .monospaced; case .serif: .serif } }
 }
 
@@ -95,7 +97,7 @@ enum StatsFont: String, CaseIterable, Identifiable {
 enum StatsSize: String, CaseIterable, Identifiable {
     case pequeno, normal, grande
     var id: String { rawValue }
-    var title: String { self == .pequeno ? "Pequeño" : rawValue.capitalized }
+    var title: String { switch self { case .pequeno: L("Pequeño"); case .normal: L("Normal"); case .grande: L("Grande") } }
     var scale: CGFloat { switch self { case .pequeno: 0.92; case .normal: 1; case .grande: 1.1 } }
 }
 
@@ -105,17 +107,17 @@ enum WidgetTint: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .global: "Como el resto"
-        case .automatico: "Automático (color de la barra)"
-        case .blanco: "Blanco"
-        case .acento: "Color de acento"
-        case .azul: "Azul"
-        case .salvia: "Salvia"
-        case .lavanda: "Lavanda"
-        case .turquesa: "Turquesa"
-        case .arcilla: "Arcilla"
-        case .ocre: "Ocre"
-        case .rojo: "Rojo"
+        case .global: L("Como el resto")
+        case .automatico: L("Automático (color de la barra)")
+        case .blanco: L("Blanco")
+        case .acento: L("Color de acento")
+        case .azul: L("Azul")
+        case .salvia: L("Salvia")
+        case .lavanda: L("Lavanda")
+        case .turquesa: L("Turquesa")
+        case .arcilla: L("Arcilla")
+        case .ocre: L("Ocre")
+        case .rojo: L("Rojo")
         }
     }
     /// nil: sin color fijo (sigue el ajuste general o el automático)

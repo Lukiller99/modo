@@ -19,25 +19,25 @@ struct ProfileEditor: View {
         VStack(alignment: .leading, spacing: 12) {
             Button { advancedOpen = !advancedExpanded } label: {
                 HStack(spacing: 6) {
-                    SectionLabel("Avanzado")
+                    SectionLabel(L("Avanzado"))
                     Image(systemName: advancedExpanded ? "chevron.down" : "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
                     Spacer()
                 }.contentShape(Rectangle())
             }.buttonStyle(.plain)
             if advancedExpanded {
                 VStack(alignment: .leading, spacing: 10) {
-                    CommandList(title: "Al entrar, ejecutar", text: d.runOnStart)
-                    CommandList(title: "Al salir, ejecutar", text: d.runOnLeave)
-                    Text("Se ejecutan uno tras otro, con tu usuario. Úsalos solo si sabes lo que hacen. Ejemplos: «xcrun simctl shutdown all», «launchctl stop ETIQUETA» para apagar un servicio y «launchctl start ETIQUETA» para encenderlo.")
+                    CommandList(title: L("Al entrar, ejecutar"), text: d.runOnStart)
+                    CommandList(title: L("Al salir, ejecutar"), text: d.runOnLeave)
+                    Text(L("Se ejecutan uno tras otro, con tu usuario. Úsalos solo si sabes lo que hacen. Ejemplos: «xcrun simctl shutdown all», «launchctl stop ETIQUETA» para apagar un servicio y «launchctl start ETIQUETA» para encenderlo."))
                         .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }.card()
                 // Opciones de versiones anteriores: ya no se editan aquí (se usan comandos). Si el modo las tiene, siguen funcionando y se puede quitarlas.
                 if usesLegacyOptions {
                     HStack(alignment: .center, spacing: 10) {
-                        Text("Este modo conserva opciones antiguas (\(legacySummary)) que siguen funcionando. Ya no se editan aquí.")
+                        Text(L("Este modo conserva opciones antiguas (%@) que siguen funcionando. Ya no se editan aquí.", legacySummary))
                             .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 8)
-                        Button("Quitarlas") { clearLegacyOptions() }.buttonStyle(SoftButtonStyle(tint: Theme.bad))
+                        Button(L("Quitarlas")) { clearLegacyOptions() }.buttonStyle(SoftButtonStyle(tint: Theme.bad))
                     }
                 }
             }
@@ -48,8 +48,8 @@ struct ProfileEditor: View {
         let x = d.wrappedValue
         var parts: [String] = []
         let services = ModoStore.items(x.servicesOn).count + ModoStore.items(x.servicesOff).count
-        if services > 0 { parts.append(services == 1 ? "1 servicio" : "\(services) servicios") }
-        if x.shutdownSims { parts.append("apagar simuladores de iOS") }
+        if services > 0 { parts.append(services == 1 ? L("1 servicio") : L("%@ servicios", services)) }
+        if x.shutdownSims { parts.append(L("apagar simuladores de iOS")) }
         if x.ollama || x.freeOllama { parts.append("Ollama") }
         return parts.joined(separator: ", ")
     }
@@ -69,9 +69,9 @@ struct ProfileEditor: View {
 
     private var title: String {
         let draft = d.wrappedValue
-        if let id = draft.defaultID { return "Editar \(ModeStyle.pretty(id))" }
-        if let id = draft.originalID { return "Editar \(ModeStyle.pretty(id))" }
-        return "Modo nuevo"
+        if let id = draft.defaultID { return L("Editar %@", ModeStyle.pretty(id)) }
+        if let id = draft.originalID { return L("Editar %@", ModeStyle.pretty(id)) }
+        return L("Modo nuevo")
     }
 
     var body: some View {
@@ -85,18 +85,18 @@ struct ProfileEditor: View {
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    group("General") {
-                        field("Nombre", "p. ej. diseno", d.id).disabled(d.wrappedValue.defaultID != nil)
-                        field("Descripción", "Para qué sirve este modo", d.desc)
+                    group(L("General")) {
+                        field(L("Nombre"), L("p. ej. diseno"), d.id).disabled(d.wrappedValue.defaultID != nil)
+                        field(L("Descripción"), L("Para qué sirve este modo"), d.desc)
                     }
-                    group("Apps", note: "Todo lo demás se cierra, menos Finder, Claude y Modo.") {
-                        appField("Se quedan abiertas", d.keep)
-                        appField("Se abren", d.open)
-                        field("Direcciones que se abren", "https://… (separadas por comas)", d.urls)
+                    group(L("Apps"), note: L("Todo lo demás se cierra, menos Finder, Claude y Modo.")) {
+                        appField(L("Se quedan abiertas"), d.keep)
+                        appField(L("Se abren"), d.open)
+                        field(L("Direcciones que se abren"), L("https://… (separadas por comas)"), d.urls)
                     }
-                    group("Opciones") {
-                        toggle("Mantener el Mac despierto", d.keepAwake)
-                        toggle("Silenciar el sonido (al salir vuelve como estaba)", d.muteSound)
+                    group(L("Opciones")) {
+                        toggle(L("Mantener el Mac despierto"), d.keepAwake)
+                        toggle(L("Silenciar el sonido (al salir vuelve como estaba)"), d.muteSound)
                     }
                     advanced
                 }
@@ -109,21 +109,21 @@ struct ProfileEditor: View {
                 if d.wrappedValue.originalID != nil && d.wrappedValue.defaultID != nil {
                     Button { confirmRestore = true } label: { Image(systemName: "arrow.uturn.backward") }
                         .buttonStyle(SoftButtonStyle(tint: Theme.accent))
-                        .help("Quitar mis cambios y volver al original")
-                        .confirmationDialog("Se descartan tus cambios y vuelve el modo original.", isPresented: $confirmRestore) {
-                            Button("Volver al original", role: .destructive) { Task { await store.restoreOriginal() } }
+                        .help(L("Quitar mis cambios y volver al original"))
+                        .confirmationDialog(L("Se descartan tus cambios y vuelve el modo original."), isPresented: $confirmRestore) {
+                            Button(L("Volver al original"), role: .destructive) { Task { await store.restoreOriginal() } }
                         }
                 }
                 if d.wrappedValue.originalID != nil || d.wrappedValue.defaultID != nil {
                     Button { confirmDelete = true } label: { Image(systemName: "trash") }
                         .buttonStyle(SoftButtonStyle(tint: Theme.bad))
-                        .help("Borrar este modo")
-                        .confirmationDialog(d.wrappedValue.defaultID != nil ? "¿Borrar este modo? Puedes recuperarlo después con «Recuperar los de fábrica»." : "¿Borrar este modo? No se puede deshacer.", isPresented: $confirmDelete) {
-                            Button("Borrar el modo", role: .destructive) { Task { await store.deleteMode() } }
+                        .help(L("Borrar este modo"))
+                        .confirmationDialog(d.wrappedValue.defaultID != nil ? L("¿Borrar este modo? Puedes recuperarlo después con «Recuperar los de fábrica».") : L("¿Borrar este modo? No se puede deshacer."), isPresented: $confirmDelete) {
+                            Button(L("Borrar el modo"), role: .destructive) { Task { await store.deleteMode() } }
                         }
                 }
-                Button("Descartar") { store.cancelEditing() }.buttonStyle(SoftButtonStyle(fill: true))
-                Button("Guardar") { Task { await store.saveDraft() } }.buttonStyle(PrimaryButtonStyle())
+                Button(L("Descartar")) { store.cancelEditing() }.buttonStyle(SoftButtonStyle(fill: true))
+                Button(L("Guardar")) { Task { await store.saveDraft() } }.buttonStyle(PrimaryButtonStyle())
             }
         }
     }
@@ -163,14 +163,14 @@ struct ProfileEditor: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title).font(.caption).foregroundStyle(.secondary)
             HStack(spacing: 6) {
-                input("p. ej. Safari, Notas", text)
+                input(L("p. ej. Safari, Notas"), text)
                 Button {
                     let panel = NSOpenPanel()
                     panel.directoryURL = URL(fileURLWithPath: "/Applications"); panel.allowedContentTypes = [.application]; panel.allowsMultipleSelection = true
                     guard panel.runModal() == .OK else { return }
                     let names = panel.urls.map { $0.deletingPathExtension().lastPathComponent }
                     text.wrappedValue = (ModoStore.items(text.wrappedValue) + names).joined(separator: ", ")
-                } label: { Label("Elegir", systemImage: "plus") }
+                } label: { Label(L("Elegir"), systemImage: "plus") }
                     .buttonStyle(SoftButtonStyle())
             }
         }
@@ -192,7 +192,7 @@ private struct CommandList: View {
             Text(title).font(.caption).foregroundStyle(.secondary)
             ForEach($rows) { $row in
                 HStack(spacing: 6) {
-                    TextField("Comando de Terminal", text: $row.text)
+                    TextField(L("Comando de Terminal"), text: $row.text)
                         .textFieldStyle(.plain).font(.system(.callout, design: .monospaced))
                         .padding(.horizontal, 10).padding(.vertical, 7)
                         .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.primary.opacity(0.07)))
@@ -201,10 +201,10 @@ private struct CommandList: View {
                             .background(Circle().fill(Color.primary.opacity(0.07))).contentShape(Circle())
                     }
                     .buttonStyle(.plain).foregroundStyle(.secondary)
-                    .help("Quitar este comando")
+                    .help(L("Quitar este comando"))
                 }
             }
-            Button { rows.append(Row(text: "")) } label: { Label("Añadir comando", systemImage: "plus") }
+            Button { rows.append(Row(text: "")) } label: { Label(L("Añadir comando"), systemImage: "plus") }
                 .buttonStyle(SoftButtonStyle())
         }
         .onAppear { load() }

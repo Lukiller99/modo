@@ -55,17 +55,17 @@ func uptimeText() -> String {
 
 /// Una píldora solo aparece cuando algo pide atención; si todo va normal, no hay nada que decir
 func loadChip(_ fraction: Double) -> (String, Color)? {
-    fraction > 0.9 ? ("Alto", Theme.bad) : nil
+    fraction > 0.9 ? (L("Alto"), Theme.bad) : nil
 }
 
 /// Dato concreto en lugar de una etiqueta de ánimo: lo más alto que llegó en el historial
-func peakNote(_ values: [Double]) -> String? { values.count > 3 ? "pico " + percent(values.max() ?? 0) : nil }
+func peakNote(_ values: [Double]) -> String? { values.count > 3 ? L("pico ") + percent(values.max() ?? 0) : nil }
 
 /// Cuánto tiempo abarca el historial de las gráficas (60 muestras, una por intervalo de actualización)
 @MainActor
 func historySpan() -> String {
     let seconds = 60 * AppSettings.shared.statsInterval
-    return seconds < 90 ? "Último minuto" : "Últimos \(Int((seconds / 60).rounded())) minutos"
+    return seconds < 90 ? L("Último minuto") : L("Últimos %@ minutos", Int((seconds / 60).rounded()))
 }
 
 // MARK: - Piezas
@@ -84,7 +84,7 @@ private struct PanelShell<Content: View>: View {
                 Text(title).font(.subheadline.weight(.semibold))
                 Spacer()
                 Button { PanelController.shared.show(.widgets) } label: { Image(systemName: "slider.horizontal.3").font(.system(size: 12)).foregroundStyle(.secondary) }
-                    .buttonStyle(.plain).help("Ajustes de este widget")
+                    .buttonStyle(.plain).help(L("Ajustes de este widget"))
             }
             content
         }
@@ -236,7 +236,7 @@ struct CoreHeat: View {
             if start < end { result.append(Part(group: g, values: Array(cores[start..<end]))) }
             start = end
         }
-        if start < cores.count || result.isEmpty { result.append(Part(group: CoreGroup(name: "Núcleos", count: cores.count - start), values: Array(cores[start...]))) }
+        if start < cores.count || result.isEmpty { result.append(Part(group: CoreGroup(name: L("Núcleos"), count: cores.count - start), values: Array(cores[start...]))) }
         return result
     }
 
@@ -302,7 +302,7 @@ struct ProcessBars: View {
     var body: some View {
         let peak = max(rows.map(\.value).max() ?? 1, 0.0001)
         VStack(spacing: 5) {
-            if rows.isEmpty { Text("Leyendo…").font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading) }
+            if rows.isEmpty { Text(L("Leyendo…")).font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading) }
             ForEach(rows) { row in
                 let isSelected = selected == row.name
                 Button { toggle(row) } label: {
@@ -350,8 +350,8 @@ struct ProcessBars: View {
                 Text(t.detail).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 8) {
                     Button { run(t, force: false) } label: { Text(t.label).lineLimit(1) }.buttonStyle(PrimaryButtonStyle())
-                    Button { run(t, force: true) } label: { Text("Forzar") }.buttonStyle(SoftButtonStyle(tint: Theme.bad))
-                        .help("Cierra al instante. Se pierde lo que no esté guardado.")
+                    Button { run(t, force: true) } label: { Text(L("Forzar")) }.buttonStyle(SoftButtonStyle(tint: Theme.bad))
+                        .help(L("Cierra al instante. Se pierde lo que no esté guardado."))
                 }
             }
         }
@@ -361,16 +361,16 @@ struct ProcessBars: View {
 
     private func run(_ t: ProcessTarget, force: Bool) {
         ProcessKiller.close(t, force: force)
-        message = force ? "Forzando el cierre…" : "Pidiendo que se cierre…"
+        message = force ? L("Forzando el cierre…") : L("Pidiendo que se cierre…")
         Task {
             try? await Task.sleep(for: .seconds(force ? 1 : 2.5))
             if ProcessKiller.isAlive(t) {
-                message = force ? "Sigue abierto: macOS no lo dejó cerrar." : "Sigue abierto (quizá te pregunta si guardar). Si no responde, pulsa Forzar."
+                message = force ? L("Sigue abierto: macOS no lo dejó cerrar.") : L("Sigue abierto (quizá te pregunta si guardar). Si no responde, pulsa Forzar.")
                 try? await Task.sleep(for: .seconds(3)); if !ProcessKiller.isAlive(t) { finish() } else { message = nil }
             } else { finish() }
         }
     }
-    private func finish() { message = "Cerrado."; Task { try? await Task.sleep(for: .seconds(1.2)); selected = nil; target = nil; message = nil } }
+    private func finish() { message = L("Cerrado."); Task { try? await Task.sleep(for: .seconds(1.2)); selected = nil; target = nil; message = nil } }
 }
 
 // MARK: - CPU
@@ -383,18 +383,18 @@ private struct CPUPanel: View {
     var body: some View {
         let cpu = stats.reading.cpu ?? 0
         PanelShell(title: "CPU", icon: "cpu", tint: Theme.cpu) {
-            HeroCard(title: "Uso del procesador", value: percent(cpu), detail: historySpan(), tint: Theme.cpu, chip: loadChip(cpu), note: peakNote(stats.cpuHistory), series: [(stats.cpuHistory, Theme.cpu)])
+            HeroCard(title: L("Uso del procesador"), value: percent(cpu), detail: historySpan(), tint: Theme.cpu, chip: loadChip(cpu), note: peakNote(stats.cpuHistory), series: [(stats.cpuHistory, Theme.cpu)])
             TileGrid {
-                Tile(icon: "gearshape.2", value: percent(stats.cpuSystem), caption: "Sistema", tint: Theme.cpu)
-                Tile(icon: "person", value: percent(stats.cpuUser), caption: "Usuario", tint: Theme.cpu)
-                Tile(icon: "thermometer.medium", value: degrees(stats.reading.cpuTemp), caption: "Temperatura", tint: Theme.temp)
-                Tile(icon: "clock", value: uptimeText(), caption: "Encendido", tint: .secondary)
+                Tile(icon: "gearshape.2", value: percent(stats.cpuSystem), caption: L("Sistema"), tint: Theme.cpu)
+                Tile(icon: "person", value: percent(stats.cpuUser), caption: L("Usuario"), tint: Theme.cpu)
+                Tile(icon: "thermometer.medium", value: degrees(stats.reading.cpuTemp), caption: L("Temperatura"), tint: Theme.temp)
+                Tile(icon: "clock", value: uptimeText(), caption: L("Encendido"), tint: .secondary)
             }
             if !stats.cores.isEmpty {
-                SectionLabel("Qué está haciendo cada núcleo")
+                SectionLabel(L("Qué está haciendo cada núcleo"))
                 CoreHeat(cores: stats.cores, groups: stats.coreGroups)
             }
-            SectionLabel("Procesos que más usan")
+            SectionLabel(L("Procesos que más usan"))
             ProcessBars(rows: rows, tint: Theme.cpu, closable: false) { String(format: "%.1f%%", $0) }
         }
         .task(id: tracker.open.contains(.cpu)) {
@@ -410,21 +410,21 @@ private struct RAMPanel: View {
     @State private var rows: [ProcessRow] = []
     private let tracker = PopoverTracker.shared
 
-    private var pressureText: String { stats.ram.pressure >= 4 ? "Crítica" : stats.ram.pressure >= 2 ? "Aviso" : "Normal" }
+    private var pressureText: String { stats.ram.pressure >= 4 ? L("Crítica") : stats.ram.pressure >= 2 ? L("Aviso") : L("Normal") }
 
     var body: some View {
         let r = stats.ram
         let used = r.app + r.wired + r.compressed
         let fraction = stats.reading.ram ?? 0
         PanelShell(title: "RAM", icon: "memorychip", tint: Theme.ram) {
-            HeroCard(title: "Memoria en uso", value: percent(fraction), detail: "\(formatBytes(used, memory: true)) de \(formatBytes(r.total, memory: true))", tint: Theme.ram,
-                     chip: r.pressure >= 2 ? ("Presión alta", Theme.warn) : nil, note: "libre \(formatBytes(r.free, memory: true))", series: [(stats.ramHistory, Theme.ram)])
-            SegmentBar(parts: [("Apps", r.app, Theme.cpu), ("Cableada", r.wired, Theme.temp), ("Comprimida", r.compressed, Theme.gpu), ("Libre", r.free, Color.secondary.opacity(0.5))], total: r.total)
+            HeroCard(title: L("Memoria en uso"), value: percent(fraction), detail: L("%@ de %@", formatBytes(used, memory: true), formatBytes(r.total, memory: true)), tint: Theme.ram,
+                     chip: r.pressure >= 2 ? (L("Presión alta"), Theme.warn) : nil, note: L("libre %@", formatBytes(r.free, memory: true)), series: [(stats.ramHistory, Theme.ram)])
+            SegmentBar(parts: [(L("Apps"), r.app, Theme.cpu), (L("Cableada"), r.wired, Theme.temp), (L("Comprimida"), r.compressed, Theme.gpu), (L("Libre"), r.free, Color.secondary.opacity(0.5))], total: r.total)
             TileGrid {
-                Tile(icon: "waveform.path.ecg", value: pressureText, caption: "Presión de memoria", tint: r.pressure >= 2 ? Theme.warn : Theme.good)
-                Tile(icon: "arrow.left.arrow.right", value: formatBytes(r.swapUsed, memory: true), caption: "Swap", tint: .secondary)
+                Tile(icon: "waveform.path.ecg", value: pressureText, caption: L("Presión de memoria"), tint: r.pressure >= 2 ? Theme.warn : Theme.good)
+                Tile(icon: "arrow.left.arrow.right", value: formatBytes(r.swapUsed, memory: true), caption: L("Swap"), tint: .secondary)
             }
-            SectionLabel("Procesos que más usan")
+            SectionLabel(L("Procesos que más usan"))
             ProcessBars(rows: rows, tint: Theme.ram) { formatBytes($0, memory: true) }
         }
         .task(id: tracker.open.contains(.ram)) {
@@ -441,11 +441,11 @@ private struct GPUPanel: View {
         let g = stats.gpuDetail
         let gpu = stats.reading.gpu ?? 0
         PanelShell(title: "GPU", icon: "display", tint: Theme.gpu) {
-            HeroCard(title: "Uso de la gráfica", value: percent(gpu), detail: historySpan(), tint: Theme.gpu, chip: loadChip(gpu), note: peakNote(stats.gpuHistory), series: [(stats.gpuHistory, Theme.gpu)])
+            HeroCard(title: L("Uso de la gráfica"), value: percent(gpu), detail: historySpan(), tint: Theme.gpu, chip: loadChip(gpu), note: peakNote(stats.gpuHistory), series: [(stats.gpuHistory, Theme.gpu)])
             TileGrid {
-                Tile(icon: "paintbrush", value: percent(g.renderer), caption: "Renderizado", tint: Theme.gpu)
-                Tile(icon: "square.grid.2x2", value: percent(g.tiler), caption: "Tiler", tint: Theme.gpu)
-                Tile(icon: "memorychip", value: formatBytes(g.memory, memory: true), caption: "Memoria asignada", tint: .secondary)
+                Tile(icon: "paintbrush", value: percent(g.renderer), caption: L("Renderizado"), tint: Theme.gpu)
+                Tile(icon: "square.grid.2x2", value: percent(g.tiler), caption: L("Tiler"), tint: Theme.gpu)
+                Tile(icon: "memorychip", value: formatBytes(g.memory, memory: true), caption: L("Memoria asignada"), tint: .secondary)
             }
         }
     }
@@ -472,13 +472,13 @@ private struct DiskPanel: View {
         let parts = b.parts(total: total, free: free)
         VStack(alignment: .leading, spacing: 6) {
             if parts.isEmpty {
-                HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Calculando en qué se va el espacio…").font(.callout).foregroundStyle(.secondary) }.card()
+                HStack(spacing: 8) { ProgressView().controlSize(.small); Text(L("Calculando en qué se va el espacio…")).font(.callout).foregroundStyle(.secondary) }.card()
             } else {
                 SegmentBar(parts: parts, total: total, memory: false)
             }
             HStack(spacing: 6) {
-                if b.scanning && !parts.isEmpty { ProgressView().controlSize(.mini); Text("Calculando…").font(.caption).foregroundStyle(.secondary) }
-                else if b.scannedAt != nil { Button("Recalcular") { b.scanIfNeeded(force: true) }.buttonStyle(.plain).font(.caption).foregroundStyle(Theme.accent) }
+                if b.scanning && !parts.isEmpty { ProgressView().controlSize(.mini); Text(L("Calculando…")).font(.caption).foregroundStyle(.secondary) }
+                else if b.scannedAt != nil { Button(L("Recalcular")) { b.scanIfNeeded(force: true) }.buttonStyle(.plain).font(.caption).foregroundStyle(Theme.accent) }
                 Spacer()
             }
         }
@@ -489,25 +489,25 @@ private struct DiskPanel: View {
         let d = stats.disk
         let used = stats.reading.ssd ?? 0
         let peak = max((stats.readHistory + stats.writeHistory).max() ?? 1, 1)
-        return PanelShell(title: "Disco", icon: "internaldrive", tint: Theme.disk, width: 360) {
-            HeroCard(title: "Espacio usado", value: percent(used), detail: "\(formatBytes(d.free)) libres de \(formatBytes(d.total))", tint: Theme.disk,
-                     chip: used >= 0.9 ? ("Casi lleno", Theme.bad) : nil, note: "SSD \(degrees(stats.reading.ssdTemp))", series: [(stats.writeHistory, Theme.temp), (stats.readHistory, Theme.cpu)], maxValue: peak)
+        return PanelShell(title: L("Disco"), icon: "internaldrive", tint: Theme.disk, width: 360) {
+            HeroCard(title: L("Espacio usado"), value: percent(used), detail: L("%@ libres de %@", formatBytes(d.free), formatBytes(d.total)), tint: Theme.disk,
+                     chip: used >= 0.9 ? (L("Casi lleno"), Theme.bad) : nil, note: L("SSD %@", degrees(stats.reading.ssdTemp)), series: [(stats.writeHistory, Theme.temp), (stats.readHistory, Theme.cpu)], maxValue: peak)
             breakdown(total: d.total, free: d.free)
             // Limpiar disco: vive aquí, junto al espacio
             HStack(spacing: 12) {
                 IconBadge(symbol: "sparkles", tint: Theme.accent, size: 36)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Limpiar disco").font(.callout.weight(.semibold))
-                    Text("Cachés y residuos de apps borradas.").font(.caption).foregroundStyle(.secondary)
+                    Text(L("Limpiar disco")).font(.callout.weight(.semibold))
+                    Text(L("Cachés y residuos de apps borradas.")).font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 6)
-                Button("Revisar") { Task { await store.startCleanAudit() } }.buttonStyle(SoftButtonStyle(tint: Theme.accent))
+                Button(L("Revisar")) { Task { await store.startCleanAudit() } }.buttonStyle(SoftButtonStyle(tint: Theme.accent))
             }.card(padding: 10, highlighted: true)
             TileGrid {
-                Tile(icon: "arrow.down", value: formatRate(d.readRate), caption: "Lectura", tint: Theme.cpu)
-                Tile(icon: "arrow.up", value: formatRate(d.writeRate), caption: "Escritura", tint: Theme.temp)
-                Tile(icon: "book", value: formatBytes(d.totalRead), caption: "Total leído", tint: .secondary)
-                Tile(icon: "pencil", value: formatBytes(d.totalWritten), caption: "Total escrito", tint: .secondary)
+                Tile(icon: "arrow.down", value: formatRate(d.readRate), caption: L("Lectura"), tint: Theme.cpu)
+                Tile(icon: "arrow.up", value: formatRate(d.writeRate), caption: L("Escritura"), tint: Theme.temp)
+                Tile(icon: "book", value: formatBytes(d.totalRead), caption: L("Total leído"), tint: .secondary)
+                Tile(icon: "pencil", value: formatBytes(d.totalWritten), caption: L("Total escrito"), tint: .secondary)
             }
         }
     }
@@ -547,9 +547,9 @@ private struct FanSpeedBar: View {
             .frame(height: 14)
             GeometryReader { g in
                 let x = g.size.width * fan.minRPM / maxRPM
-                Text("mín. \(Int(fan.minRPM))").font(.caption2).foregroundStyle(.secondary).fixedSize()
+                Text(L("mín. %@", Int(fan.minRPM))).font(.caption2).foregroundStyle(.secondary).fixedSize()
                     .position(x: min(max(x, 30), g.size.width - 90), y: 7)
-                Text("máx. \(Int(fan.maxRPM))").font(.caption2).foregroundStyle(.secondary).fixedSize()
+                Text(L("máx. %@", Int(fan.maxRPM))).font(.caption2).foregroundStyle(.secondary).fixedSize()
                     .position(x: g.size.width - 28, y: 7)
             }
             .frame(height: 14)
@@ -590,17 +590,17 @@ private struct FanCard: View {
                     Text("\(Int(fan.rpm.rounded())) RPM").font(.system(size: 22, weight: .medium, design: .rounded)).monospacedDigit().lineLimit(1).fixedSize()
                 }
                 Spacer(minLength: 8)
-                Chip(text: freezeOn ? "Freeze" : fan.manual ? "Manual" : "Automático", tint: freezeOn ? Theme.cpu : fan.manual ? Theme.warn : Theme.good)
+                Chip(text: freezeOn ? L("Freeze") : fan.manual ? L("Manual") : L("Automático"), tint: freezeOn ? Theme.cpu : fan.manual ? Theme.warn : Theme.good)
             }
             FanSpeedBar(fan: fan, target: freezeOn ? profiles.targetRPM : nil)
             Divider()
             // Solo dos modos
             HStack(spacing: 8) {
-                modeButton(title: "Automático", subtitle: "Lo decide el Mac", systemImage: "wand.and.stars", tint: Theme.good, active: !freezeOn) {
+                modeButton(title: L("Automático"), subtitle: L("Lo decide el Mac"), systemImage: "wand.and.stars", tint: Theme.good, active: !freezeOn) {
                     profiles.deactivate()
                     controller.setAutomatic(fan: fan.index, done: refresh)
                 }
-                modeButton(title: freezeOn ? "Freeze activo" : "Freeze", subtitle: freezeOn ? (profiles.loadOnly && !profiles.engaged ? "En espera" : "\(profiles.targetRPM ?? Int(fan.rpm)) RPM\(profiles.holding ? " · estable" : "")") : "Más frío, más ruido",
+                modeButton(title: freezeOn ? L("Freeze activo") : L("Freeze"), subtitle: freezeOn ? (profiles.loadOnly && !profiles.engaged ? L("En espera") : "\(profiles.targetRPM ?? Int(fan.rpm)) RPM\(profiles.holding ? L(" · estable") : "")") : L("Más frío, más ruido"),
                            systemImage: "snowflake", tint: Theme.cpu, active: freezeOn) {
                     if !freezeOn { profiles.activateFreeze() }
                 }
@@ -608,32 +608,32 @@ private struct FanCard: View {
             if freezeOn {
                 Toggle(isOn: Binding(get: { profiles.loadOnly }, set: { profiles.setLoadOnly($0) })) {
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("Solo con carga alta").font(.callout.weight(.medium))
-                        Text("Espera en automático y actúa al pasar de \(Int(FanProfiles.triggerTemp))°").font(.caption).foregroundStyle(.secondary)
+                        Text(L("Solo con carga alta")).font(.callout.weight(.medium))
+                        Text(L("Espera en automático y actúa al pasar de %@°", Int(FanProfiles.triggerTemp))).font(.caption).foregroundStyle(.secondary)
                     }
                 }
                 .toggleStyle(.switch).controlSize(.small)
                 if profiles.loadOnly {
-                    Label(profiles.engaged ? "Actuando: chip \(Int(chipTemp.rounded()))°, bajándolo hacia \(Int(FanProfiles.engagedTarget))°. Vuelve a automático cuando se enfríe de \(Int(FanProfiles.releaseTemp))°."
-                                           : "En espera: chip \(Int(chipTemp.rounded()))°. El ventilador sigue en automático hasta que pase de \(Int(FanProfiles.triggerTemp))°.",
+                    Label(profiles.engaged ? L("Actuando: chip %@°, bajándolo hacia %@°. Vuelve a automático cuando se enfríe de %@°.", Int(chipTemp.rounded()), Int(FanProfiles.engagedTarget), Int(FanProfiles.releaseTemp))
+                                           : L("En espera: chip %@°. El ventilador sigue en automático hasta que pase de %@°.", Int(chipTemp.rounded()), Int(FanProfiles.triggerTemp)),
                           systemImage: profiles.engaged ? "snowflake" : "moon.zzz")
                         .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 } else {
                     HStack(spacing: 10) {
-                        Text("Objetivo").font(.caption).foregroundStyle(.secondary)
+                        Text(L("Objetivo")).font(.caption).foregroundStyle(.secondary)
                         Slider(value: Binding(get: { profiles.targetTemp }, set: { profiles.setTarget($0) }), in: 35...60, step: 1)
                         Text("\(Int(profiles.targetTemp))°").font(.callout.weight(.medium)).monospacedDigit().frame(width: 34, alignment: .trailing)
                     }
-                    Text("Chip \(Int(chipTemp.rounded()))°. Regula el ventilador para mantener esa temperatura: sube rápido si se pasa o se calienta, se adelanta con carga y baja despacio. Si subir ya no enfría más, se queda quieto. Un objetivo más bajo = más ruido.")
+                    Text(L("Chip %@°. Regula el ventilador para mantener esa temperatura: sube rápido si se pasa o se calienta, se adelanta con carga y baja despacio. Si subir ya no enfría más, se queda quieto. Un objetivo más bajo = más ruido.", Int(chipTemp.rounded())))
                         .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             }
             if controller.busy {
-                Label("Esperando tu contraseña…", systemImage: "lock").font(.caption).foregroundStyle(.secondary)
+                Label(L("Esperando tu contraseña…"), systemImage: "lock").font(.caption).foregroundStyle(.secondary)
             } else if let message = profiles.notice ?? controller.message {
                 Label(message, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(Theme.warn).fixedSize(horizontal: false, vertical: true)
             } else if !freezeOn && !controller.passwordless {
-                Text("Freeze necesita el acceso sin contraseña: actívalo en Panel de control → Permisos.")
+                Text(L("Freeze necesita el acceso sin contraseña: actívalo en Panel de control → Permisos."))
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -673,17 +673,15 @@ private struct PowerPanel: View {
         let watts = stats.reading.power ?? 0
         // A este ritmo medio, cuánta energía gastaría en un mes encendido
         let perMonth = stats.powerAvg * 24 * 30 / 1000
-        PanelShell(title: "Consumo", icon: "powerplug.fill", tint: Theme.power) {
-            HeroCard(title: "Potencia del Mac", value: String(format: "%.1f W", watts), detail: "Lo que gasta todo el equipo ahora mismo", tint: Theme.power, note: stats.powerHistory.count > 3 ? String(format: "pico %.1f W", stats.powerHistory.max() ?? 0) : nil,
+        PanelShell(title: L("Consumo"), icon: "powerplug.fill", tint: Theme.power) {
+            HeroCard(title: L("Potencia del Mac"), value: String(format: "%.1f W", watts), detail: L("Lo que gasta todo el equipo ahora mismo"), tint: Theme.power, note: stats.powerHistory.count > 3 ? String(format: "pico %.1f W", stats.powerHistory.max() ?? 0) : nil,
                      series: [(stats.powerHistory, Theme.power)], maxValue: max(stats.powerHistory.max() ?? 10, 10))
             TileGrid {
-                Tile(icon: "chart.line.flattrend.xyaxis", value: String(format: "%.1f W", stats.powerAvg), caption: "Promedio", tint: Theme.power)
-                Tile(icon: "arrow.up.to.line", value: String(format: "%.1f W", stats.powerPeak), caption: "Máximo", tint: Theme.temp)
-                Tile(icon: "sun.max", value: formatEnergy(stats.energyToday), caption: "Hoy", tint: Theme.power)
-                Tile(icon: "calendar", value: String(format: "≈ %.1f kWh", perMonth), caption: "Al mes, a este ritmo", tint: .secondary)
+                Tile(icon: "chart.line.flattrend.xyaxis", value: String(format: "%.1f W", stats.powerAvg), caption: L("Promedio"), tint: Theme.power)
+                Tile(icon: "arrow.up.to.line", value: String(format: "%.1f W", stats.powerPeak), caption: L("Máximo"), tint: Theme.temp)
+                Tile(icon: "sun.max", value: formatEnergy(stats.energyToday), caption: L("Hoy"), tint: Theme.power)
+                Tile(icon: "calendar", value: String(format: "≈ %.1f kWh", perMonth), caption: L("Al mes, a este ritmo"), tint: .secondary)
             }
-            Text("Lee el sensor de potencia del Mac, sin permisos. «Hoy» solo cuenta el tiempo que Modo estuvo abierto.")
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
 }
@@ -697,16 +695,16 @@ private struct TempPanel: View {
         let die = stats.sensors.filter { $0.name.contains("tdie") }.map(\.value)
         let battery = stats.sensors.first { $0.name.lowercased().contains("battery") }?.value
         let cpu = stats.reading.cpuTemp ?? 0
-        PanelShell(title: "Temperaturas", icon: "thermometer.medium", tint: Theme.temp) {
-            HeroCard(title: "Chip (media)", value: degrees(stats.reading.cpuTemp),
-                     detail: "Más caliente \(degrees(die.max())) · más frío \(degrees(die.min()))", tint: Theme.temp,
-                     chip: cpu > 85 ? ("Caliente", Theme.bad) : nil, series: [])
+        PanelShell(title: L("Temperaturas"), icon: "thermometer.medium", tint: Theme.temp) {
+            HeroCard(title: L("Chip (media)"), value: degrees(stats.reading.cpuTemp),
+                     detail: L("Más caliente %@ · más frío %@", degrees(die.max()), degrees(die.min())), tint: Theme.temp,
+                     chip: cpu > 85 ? (L("Caliente"), Theme.bad) : nil, series: [])
             // Las tres temperaturas, juntas y a la vista
             HStack(spacing: 8) {
                 Tile(icon: "cpu", value: degrees(stats.reading.coreTemp), caption: "CPU", tint: Theme.cpu)
                 Tile(icon: "display", value: degrees(stats.reading.gpuTemp), caption: "GPU", tint: Theme.gpu)
                 Tile(icon: "internaldrive", value: degrees(stats.reading.ssdTemp), caption: "SSD", tint: Theme.disk)
-                if let battery { Tile(icon: "battery.75percent", value: degrees(battery), caption: "Batería", tint: Theme.ram) }
+                if let battery { Tile(icon: "battery.75percent", value: degrees(battery), caption: L("Batería"), tint: Theme.ram) }
             }
             ForEach(stats.fans) { fan in
                 FanCard(fan: fan, chipTemp: stats.reading.cpuTemp ?? 0) { stats.refresh() }

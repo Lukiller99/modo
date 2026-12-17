@@ -138,15 +138,15 @@ enum FanHelper {
         let dry = args.contains("--dry")
         let words = args.filter { $0 != "--dry" }
         guard words.count >= 2 else { return fail("faltan datos: set <ventilador> <rpm> | auto <ventilador>") }
-        guard let smc = SMC() else { return fail("no se pudo abrir el SMC") }
+        guard let smc = SMC() else { return fail(L("no se pudo abrir el SMC")) }
         guard let index = Int(words[1]), let fan = FanReader.read(smc).first(where: { $0.index == index }),
-              let modeKey = FanReader.modeKey(smc, index) else { return fail("ventilador no válido") }
-        if !dry && geteuid() != 0 { return fail("hace falta administrador") }
+              let modeKey = FanReader.modeKey(smc, index) else { return fail(L("ventilador no válido")) }
+        if !dry && geteuid() != 0 { return fail(L("hace falta administrador")) }
 
         switch words[0] {
         case "auto":
             if dry { print("OK volvería a automático"); return 0 }
-            guard smc.write(modeKey, bytes: [0]) else { return fail("no se pudo volver a automático") }
+            guard smc.write(modeKey, bytes: [0]) else { return fail(L("no se pudo volver a automático")) }
             print("OK automático")
             return 0
         case "set":
@@ -155,15 +155,15 @@ enum FanHelper {
                 return fail("velocidad fuera del rango \(Int(fan.minRPM))–\(Int(fan.maxRPM))")
             }
             if dry { print("OK pondría \(rpm) RPM"); return 0 }
-            guard smc.write(modeKey, bytes: [1]) else { return fail("no se pudo pasar a manual") }
+            guard smc.write(modeKey, bytes: [1]) else { return fail(L("no se pudo pasar a manual")) }
             guard smc.writeFloat("F\(index)Tg", Double(rpm)) else {
                 smc.write(modeKey, bytes: [0])                 // si falla el objetivo, no dejar el ventilador a medias
-                return fail("no se pudo fijar la velocidad")
+                return fail(L("no se pudo fijar la velocidad"))
             }
             print("OK \(rpm) RPM")
             return 0
         default:
-            return fail("orden desconocida")
+            return fail(L("orden desconocida"))
         }
     }
 }
@@ -220,7 +220,7 @@ final class FanController {
     func enablePasswordless() {
         guard !busy, let exe = Bundle.main.executablePath else { return }
         let user = NSUserName()
-        guard !user.isEmpty, user.allSatisfy({ $0.isLetter || $0.isNumber || "._-".contains($0) }) else { message = "Tu nombre de usuario tiene caracteres raros; no se puede activar."; return }
+        guard !user.isEmpty, user.allSatisfy({ $0.isLetter || $0.isNumber || "._-".contains($0) }) else { message = L("Tu nombre de usuario tiene caracteres raros; no se puede activar."); return }
         busy = true; message = nil
         let bin = Self.installedBinary, tmp = "/tmp/modo-sudoers.$$"
         let script = [
@@ -257,9 +257,9 @@ final class FanController {
     private nonisolated static func quote(_ text: String) -> String { "'" + text.replacingOccurrences(of: "'", with: "'\\''") + "'" }
 
     private nonisolated static func friendly(_ output: String) -> String {
-        if output.contains("-128") || output.localizedCaseInsensitiveContains("cancel") { return "Cancelado: no se cambió nada." }
+        if output.contains("-128") || output.localizedCaseInsensitiveContains("cancel") { return L("Cancelado: no se cambió nada.") }
         let clean = output.replacingOccurrences(of: "ERROR ", with: "").trimmingCharacters(in: .whitespacesAndNewlines)
-        return clean.isEmpty ? "No se pudo completar." : clean
+        return clean.isEmpty ? L("No se pudo completar.") : L(clean)   // el ayudante (otro proceso) habla en español: se traduce aquí
     }
 
     /// Ejecuta una orden como administrador con el diálogo de contraseña de macOS
@@ -275,7 +275,7 @@ final class FanController {
             p.arguments = args
             let pipe = Pipe()
             p.standardOutput = pipe; p.standardError = pipe
-            do { try p.run() } catch { return (1, "No se pudo ejecutar.") }
+            do { try p.run() } catch { return (1, L("No se pudo ejecutar.")) }
             let data = pipe.fileHandleForReading.readDataToEndOfFile()
             p.waitUntilExit()
             return (p.terminationStatus, String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))
@@ -357,7 +357,7 @@ final class FanProfiles {
 
     func activateFreeze() {
         guard FanController.isInstalled() else {
-            notice = "Freeze necesita el acceso sin contraseña: actívalo en Panel de control → Permisos."
+            notice = L("Freeze necesita el acceso sin contraseña: actívalo en Panel de control → Permisos.")
             return
         }
         notice = nil
@@ -380,7 +380,7 @@ final class FanProfiles {
     /// Se llama cada segundo desde la app; decide cada `stepSeconds`
     func tick(stats: StatsStore) {
         guard active == .freeze else { return }
-        guard FanController.isInstalled() else { notice = "Se quitó el acceso sin contraseña: Freeze se detuvo."; deactivate(); return }
+        guard FanController.isInstalled() else { notice = L("Se quitó el acceso sin contraseña: Freeze se detuvo."); deactivate(); return }
         let controller = FanController.shared
         guard !controller.busy, let fan = stats.fans.first, let raw = Self.hotspot(stats) else { return }
         let now = Date()

@@ -138,7 +138,7 @@ final class ModoStore {
         phase = .working(profile); log = []; stubborn = false
         var args = [profile]; if hard { args.append("--hard") }
         let result = await runScript(path: scriptPath, args: args) { [weak self] line in self?.log.append(line) }
-        stubborn = result.lines.contains { $0.contains("Siguen abiertas") }
+        stubborn = result.lines.contains { $0.contains("Siguen abiertas") || $0.contains("Still open") }
         readCurrent()
         phase = .finished(profile, ok: result.status == 0)
     }
@@ -210,7 +210,7 @@ final class ModoStore {
         let all = lines.compactMap { line -> Profile? in
             let parts = line.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
             guard parts.count >= 2, !parts[0].isEmpty else { return nil }
-            return Profile(id: parts[0], desc: parts[1], custom: parts.count >= 3 && parts[2] == "custom")
+            return Profile(id: parts[0], desc: L(parts[1]), custom: parts.count >= 3 && parts[2] == "custom")
         }
         // un perfil propio con el nombre de uno por defecto es su versión editada: se muestra una sola vez
         let defaults = Set(all.filter { !$0.custom }.map(\.id))
@@ -225,14 +225,15 @@ final class ModoStore {
     /// Líneas de la simulación que dicen qué más pasará (sin los códigos de color de la terminal)
     static func parseDetails(_ lines: [String]) -> [String] {
         let clean = lines.map { $0.replacingOccurrences(of: "\u{1B}\\[[0-9;]*m", with: "", options: .regularExpression) }
-        let keys = ["Abriendo:", "URL:", "Apagando servicio:", "Encendiendo servicio:", "Reabriría:", "Apagando simuladores", "Manteniendo el Mac despierto"]
-        return clean.filter { line in keys.contains { line.hasPrefix($0) } && !line.hasPrefix("Servicio ya") }
+        let keys = ["Abriendo:", "URL:", "Apagando servicio:", "Encendiendo servicio:", "Reabriría:", "Apagando simuladores", "Manteniendo el Mac despierto",
+                    "Opening:", "Stopping service:", "Starting service:", "Would reopen:", "Shutting down iOS simulators", "Keeping the Mac awake"]   // el motor habla español o inglés
+        return clean.filter { line in keys.contains { line.hasPrefix($0) } && !line.hasPrefix("Servicio ya") && !line.hasPrefix("Service already") }
     }
 
     /// En la simulación, la línea «Cerrando: Mail, Safari» dice qué apps se cerrarían
     static func parseClosing(_ lines: [String]) -> [String] {
-        guard let line = lines.first(where: { $0.hasPrefix("Cerrando:") }) else { return [] }
-        return line.dropFirst("Cerrando:".count).split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        guard let line = lines.first(where: { $0.hasPrefix("Cerrando:") || $0.hasPrefix("Closing:") }) else { return [] }
+        return line.drop(while: { $0 != ":" }).dropFirst().split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
     }
 
     // MARK: - Editor de perfiles
@@ -276,15 +277,15 @@ final class ModoStore {
     func saveDraft() async {
         guard var d = draft else { return }
         let id = d.defaultID ?? Self.slug(d.id)
-        if id.isEmpty { d.error = "Ponle un nombre al perfil (letras y números)."; draft = d; return }
-        if id != d.originalID, d.defaultID == nil, profiles.contains(where: { $0.id == id }) { d.error = "Ya existe un perfil llamado «\(id)»."; draft = d; return }
+        if id.isEmpty { d.error = L("Ponle un nombre al perfil (letras y números)."); draft = d; return }
+        if id != d.originalID, d.defaultID == nil, profiles.contains(where: { $0.id == id }) { d.error = L("Ya existe un perfil llamado «%@».", id); draft = d; return }
         do {
             try FileManager.default.createDirectory(at: customDirectory, withIntermediateDirectories: true)
             try Self.render(d, id: id).write(to: customDirectory.appending(path: "\(id).zsh"), atomically: true, encoding: .utf8)
             if let old = d.originalID, old != id { try? FileManager.default.removeItem(at: customDirectory.appending(path: "\(old).zsh")) }
             draft = nil
             await load()
-        } catch { d.error = "No pude guardar: \(error.localizedDescription)"; draft = d }
+        } catch { d.error = L("No pude guardar: %@", error.localizedDescription); draft = d }
     }
 
     /// Descarta tus cambios de un modo de fábrica: vuelve el original

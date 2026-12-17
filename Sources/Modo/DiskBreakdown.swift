@@ -72,16 +72,16 @@ final class DiskBreakdown {
         let appData = max(0, lib - m("developer") - m("icloud") - m("mail") - m("messages"))
         let documents = max(0, home - lib - m("photos") - m("music") - m("movies") - m("trash"))
         var list: [(String, Double, Color)] = [
-            ("Aplicaciones", m("apps") + appData, Theme.cpu), ("Documentos", documents, Theme.temp),
-            ("Desarrollador", m("developer"), Color(red: 0.55, green: 0.45, blue: 0.7)),
-            ("Fotos", m("photos"), Theme.power), ("Música", m("music"), Theme.good), ("Películas", m("movies"), Theme.bad),
-            ("iCloud Drive", m("icloud"), Theme.disk), ("Mail", m("mail"), Theme.ram), ("Mensajes", m("messages"), Theme.gpu),
-            ("Papelera", m("trash"), Theme.warn), ("macOS", m("macos"), Color(red: 0.45, green: 0.5, blue: 0.6)),
+            (L("Aplicaciones"), m("apps") + appData, Theme.cpu), (L("Documentos"), documents, Theme.temp),
+            (L("Desarrollador"), m("developer"), Color(red: 0.55, green: 0.45, blue: 0.7)),
+            (L("Fotos"), m("photos"), Theme.power), (L("Música"), m("music"), Theme.good), (L("Películas"), m("movies"), Theme.bad),
+            ("iCloud Drive", m("icloud"), Theme.disk), ("Mail", m("mail"), Theme.ram), (L("Mensajes"), m("messages"), Theme.gpu),
+            (L("Papelera"), m("trash"), Theme.warn), ("macOS", m("macos"), Color(red: 0.45, green: 0.5, blue: 0.6)),
         ]
         let known = list.reduce(0) { $0 + $1.1 }
-        list.append(("Datos del sistema", max(0, used - known), Color(red: 0.62, green: 0.63, blue: 0.68)))
+        list.append((L("Datos del sistema"), max(0, used - known), Color(red: 0.62, green: 0.63, blue: 0.68)))
         var result = list.filter { $0.1 >= 200_000_000 }.sorted { $0.1 > $1.1 }
-        result.append(("Libre", free, Color.primary.opacity(0.22)))
+        result.append((L("Libre"), free, Color.primary.opacity(0.22)))
         return result
     }
 }
