@@ -59,9 +59,13 @@ enum Snapshot {
         stats.refresh()
         PermissionsModel.shared.refresh()
         try? await Task.sleep(for: .seconds(1))
+        // Cifras de ejemplo para las imágenes de la barra (la red del Mac está casi en reposo)
+        var demo = stats.reading
+        demo.netDown = 1_400_000; demo.netUp = 32_000
+        if demo.cpu == nil { demo.cpu = 0.18 }
         let strip = HStack(spacing: 0) {
             ForEach(WidgetKind.allCases.filter { $0 != .modes }) { kind in
-                if let img = widgetMenuBarImage(kind, reading: stats.reading, compact: false, padding: 8) {
+                if let img = widgetMenuBarImage(kind, reading: demo, compact: false, padding: 8) {
                     Image(nsImage: img).renderingMode(.template).foregroundStyle(.white).overlay(Rectangle().stroke(Color.red.opacity(0.5), lineWidth: 0.5))
                 }
             }
@@ -83,7 +87,7 @@ enum Snapshot {
                 HStack(spacing: 10) {
                     Text(looks[i].0).font(.system(size: 9)).foregroundStyle(.white.opacity(0.6)).frame(width: 150, alignment: .leading)
                     ForEach(WidgetKind.allCases.filter { $0 != .modes }) { kind in
-                        if let img = widgetMenuBarImage(kind, reading: stats.reading, compact: looks[i].2, padding: 6, look: looks[i].1) {
+                        if let img = widgetMenuBarImage(kind, reading: demo, compact: looks[i].2, padding: 6, look: looks[i].1) {
                             if looks[i].1.usesTemplate(kind) { Image(nsImage: img).renderingMode(.template).foregroundStyle(.white) } else { Image(nsImage: img) }
                         }
                     }
@@ -113,6 +117,40 @@ enum Snapshot {
         await shot("12b-dashboard-top", PanelView(store: store, stats: stats, state: { let s = PanelState(); s.section = .dashboard; return s }()).frame(width: 1120, height: 440))
         await shot("8-panel-widgets", PanelView(store: store, stats: stats, state: { let s = PanelState(); s.section = .widgets; return s }()).frame(width: 1120, height: 640))
         await shot("9-panel-modos", PanelView(store: store, stats: stats, state: { let s = PanelState(); s.section = .modos; return s }()).frame(width: 1120, height: 640))
+        // MODO_SNAPSHOT_DOCS=1 → capturas de ejemplo para el README (datos inventados, sin llamar a ninguna IA)
+        if ProcessInfo.processInfo.environment["MODO_SNAPSHOT_DOCS"] != nil {
+            let es = Lang.isSpanish
+            let state = { (section: PanelSection) -> PanelState in let s = PanelState(); s.section = section; return s }
+            // 1) Un modo en el editor
+            var d = ModoStore.Draft(); d.id = es ? "grabacion" : "recording"
+            d.desc = es ? "Grabar vídeo: cierra lo que no uso y deja solo el navegador y el Terminal" : "Recording video: closes what I don't use and leaves only the browser and Terminal"
+            d.keep = "Safari, Terminal"; d.open = "Safari"; d.keepAwake = true; d.muteSound = true
+            store.draft = d
+            await shot("docs-modo", PanelView(store: store, stats: stats, state: state(.modos)).frame(width: 1120, height: 900), wait: 1.5)
+            store.cancelEditing()
+            // 2) El Asistente: petición e ideas
+            let a = state(.asistente)
+            await a.assistant.detect()
+            a.assistant.request = es ? "un modo para videollamadas: deja Safari y Notas abiertos, silencia el sonido y mantén el Mac despierto" : "a mode for video calls: keep Safari and Notes open, mute the sound and keep the Mac awake"
+            a.assistant.setDemoIdeas(es
+                ? [("Modo grabación", "un modo para grabar vídeo: cierra lo que no uso y deja solo el navegador y el Terminal"),
+                   ("Modo estudio", "un modo para estudiar: deja solo Notas y Safari abiertos y silencia el sonido"),
+                   ("Modo reunión", "un modo para videollamadas: deja Safari y Notas abiertos y mantén el Mac despierto")]
+                : [("Recording mode", "a mode for recording video: close what I don't use and keep only the browser and Terminal"),
+                   ("Study mode", "a mode for studying: keep only Notes and Safari open and mute the sound"),
+                   ("Meeting mode", "a mode for video calls: keep Safari and Notes open and keep the Mac awake")])
+            await shot("docs-asistente", PanelView(store: store, stats: stats, state: a).frame(width: 1120, height: 900), wait: 1.5)
+            // 3) El borrador que prepara el Asistente (con su nota); no se guarda hasta pulsar Guardar
+            var b = ModoStore.Draft(); b.id = es ? "reunion" : "meeting"
+            b.desc = es ? "Videollamadas: deja Safari y Notas, silencia el sonido y no deja dormir el Mac" : "Video calls: keeps Safari and Notes, mutes the sound and keeps the Mac awake"
+            b.keep = "Safari, Notes"; b.keepAwake = true; b.muteSound = true
+            b.note = es ? "Dejé abiertos Safari y Notas, activé «Mantener despierto» y silencié el sonido. Nada se guarda hasta que pulses Guardar."
+                        : "I kept Safari and Notes open, turned on “Keep awake” and muted the sound. Nothing is saved until you press Save."
+            store.draft = b
+            await shot("docs-borrador", PanelView(store: store, stats: stats, state: state(.modos)).frame(width: 1120, height: 900), wait: 1.5)
+            store.cancelEditing()
+            fflush(stdout); NSApp.terminate(nil); return
+        }
         // MODO_SNAPSHOT_EDITOR=1 → el editor con varios comandos (un borrador, no se guarda nada)
         if ProcessInfo.processInfo.environment["MODO_SNAPSHOT_EDITOR"] != nil {
             var d = ModoStore.Draft(); d.id = "demo"; d.desc = "Modo de prueba"

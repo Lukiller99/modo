@@ -14,21 +14,30 @@ Gratis y de código abierto. Si te sirve y quieres darme un café, abajo está e
 
 - **Modos:** cada modo es una lista de apps que se quedan, apps y páginas que se abren, comandos opcionales al entrar o salir, y si el Mac se queda despierto o silencia el sonido. Antes de aplicar uno, Modo te muestra qué va a cerrar y solo actúa si confirmas.
 - **Detener y reabrir:** un botón devuelve el Mac a como estaba y reabre las apps que se cerraron.
-- **Widgets en la barra de menú:** CPU, RAM, GPU, disco, temperaturas y consumo, cada uno con su panel. Se activan, ordenan o quitan a gusto. Puedes cambiar el diseño, el espacio, el color de los números (uno para todos o uno por widget), la tipografía y el tamaño.
+- **Widgets en la barra de menú:** CPU, RAM, GPU, disco, red, temperaturas y consumo, cada uno con su panel. Se activan, ordenan o quitan a gusto. Puedes cambiar el diseño, el espacio, el color de los números (uno para todos o uno por widget), la tipografía y el tamaño.
 - **Ventilador:** perfil *Automático* o *Freeze* (mantiene el chip lo más frío posible, o solo cuando hay carga alta).
 - **Limpiar disco:** cachés, papelera y residuos de apps borradas; lo que no es caché solo se informa. El panel de Disco muestra en qué se va el espacio con las mismas categorías que Ajustes → Almacenamiento (aproximadas: macOS usa su propio índice y Modo suma carpetas).
 - **Cerrar procesos pesados:** en el panel de RAM, al tocar un proceso aparecen **Cerrar** y **Forzar**. Cierra la app dueña, no un trozo; no deja cerrar procesos de macOS, de otros usuarios, Finder, Modo ni Claude. La lista de CPU es solo de lectura.
 - **Asistente de IA (opcional):** describes un modo y te prepara un borrador, o edita y sugiere mejoras de uno que ya tienes. Mira más abajo.
-- **Panel de control:** dashboard con el detalle del Mac, modos, apariencia y permisos. ⌘1…⌘7 cambian de sección y ⌘N crea un modo.
+- **Panel de control:** dashboard con tarjetas en vivo y el detalle del Mac, modos, apariencia y permisos. ⌘1…⌘7 cambian de sección y ⌘N crea un modo.
 
 | | |
 |---|---|
 | ![Widgets](docs/screenshots/es/widgets.png) | ![Apariencia](docs/screenshots/es/appearance.png) |
-| ![Modos](docs/screenshots/es/modes.png) | ![Asistente](docs/screenshots/es/assistant.png) |
 
 La barra de menú con distintos estilos (color, tipografía y tamaño):
 
 ![Estilos de la barra de menú](docs/screenshots/es/menubar-styles.png)
+
+## Modos: ¿para qué sirven?
+
+Tu Mac necesita cosas distintas según el momento: en una videollamada quieres casi todo cerrado, para programar quieres tu editor y Docker, para jugar quieres toda la memoria libre. Un **modo** es esa configuración guardada con un nombre. Cambias desde la barra de menú y Modo cierra lo que no necesitas, abre lo que sí y, al terminar, **Detener y reabrir** lo deja todo como estaba.
+
+En el editor eliges qué **se queda abierto** (todo lo demás se cierra), qué **se abre**, páginas web que abrir y opciones como mantener el Mac despierto o silenciar el sonido:
+
+![Editor de modos](docs/screenshots/es/mode-editor.png)
+
+Antes de aplicar un modo, Modo te muestra qué va a cerrar y solo actúa si confirmas.
 
 ## Instalar
 
@@ -57,11 +66,19 @@ Para cambiar la velocidad del ventilador hace falta ser administrador. Si pulsas
 
 Esa orden solo sabe hacer dos cosas: volver a *Automático* o fijar una velocidad **dentro del rango que declara el propio ventilador** (si le pides otra, la rechaza). Si no lo activas, Modo te pide la contraseña cada vez que cambias la velocidad. Se quita con el botón **Desactivar** del panel de Permisos, que borra los dos archivos. Puedes leer el código en `Sources/Modo/Fans.swift`.
 
-Leer CPU, RAM, GPU, disco y temperaturas no necesita ningún permiso.
+Leer CPU, RAM, GPU, disco, red y temperaturas no necesita ningún permiso.
 
 ## Asistente de IA (opcional)
 
 En el panel de control → **Asistente** describes lo que quieres («un modo para grabar vídeo») y Modo prepara un **borrador** que tú revisas en el editor. También puedes elegir un modo existente y pedir un cambio o **Sugerir mejoras**, o pulsar **Ideas** para que proponga modos nuevos según tus apps instaladas. **Nada se guarda ni se aplica hasta que pulses Guardar.**
+
+**1. Descríbelo** con tus palabras, o pulsa **Ideas** para ver sugerencias según las apps que tienes:
+
+![Asistente: petición e ideas](docs/screenshots/es/assistant-ideas.png)
+
+**2. Revisa el borrador.** El asistente rellena el editor y te cuenta qué decidió. Cambia lo que quieras; no se guarda nada hasta que pulses **Guardar**:
+
+![Borrador preparado por el asistente](docs/screenshots/es/assistant-draft.png)
 
 Elige con qué piensa:
 
@@ -94,7 +111,7 @@ Crea y edita modos desde la app (panel de control → Modos). Se guardan en:
 
 Las apps que **nunca** se cierran (además de Finder, Claude y Modo) van en `~/Library/Application Support/Modo/keep.txt`, una por línea.
 
-En el editor hay una sección **Avanzado** con dos campos, *Al entrar* y *Al salir*, para ejecutar tus propios comandos de Terminal. Para varios comandos, sepáralos con `;` (no con comas), por ejemplo `xcrun simctl shutdown all; ollama stop llama3.2`.
+En el editor hay una sección **Avanzado** con dos campos, *Al entrar* y *Al salir*, para ejecutar tus propios comandos de Terminal. Cada comando va en su propia fila: añade uno con **Añadir comando** y quítalo con la **x** (por ejemplo `xcrun simctl shutdown all`, y en la fila siguiente `ollama stop llama3.2`).
 
 Un modo también se puede escribir a mano:
 

@@ -598,12 +598,12 @@ struct WidgetBarView: View {
         }
     }
 
-    /// Velocidad corta para la barra: «0K», «850K», «1.4M»
+    /// Velocidad corta para la barra: «0», «850K», «1.4M» (sin «0K»: se confunde con «OK»)
     private func barRate(_ v: Double?) -> String {
         guard let v else { return "—" }
         if v >= 1_000_000 { return String(format: "%.1fM", v / 1_000_000) }
         if v >= 1_000 { return String(format: "%.0fK", v / 1_000) }
-        return "0K"
+        return "0"
     }
     private func rateLine(_ symbol: String, _ v: Double?) -> some View {
         HStack(spacing: 2) {

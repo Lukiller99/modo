@@ -89,6 +89,8 @@ final class AssistantStore {
     struct Idea: Identifiable, Equatable { let id = UUID(); let title: String; let prompt: String }
     private(set) var ideas: [Idea] = []
     private(set) var ideasLoading = false
+    /// Solo para las capturas de la documentación: ideas de ejemplo (no llama a ninguna IA)
+    func setDemoIdeas(_ list: [(String, String)]) { ideas = list.map { Idea(title: $0.0, prompt: $0.1) } }
     private(set) var phase: Phase = .idle
     private(set) var commandPaths: [AssistantProvider: String] = [:]     // dónde está «claude» o «codex»
     private(set) var localModels: [String] = []                          // modelos instalados en Ollama
