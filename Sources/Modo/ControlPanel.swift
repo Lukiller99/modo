@@ -696,6 +696,55 @@ private struct AppearancePane: View {
                         }.labelsHidden().pickerStyle(.segmented).frame(width: 190)
                     }
                 }.card()
+                let shown = stats.active.filter { $0 != .modes }
+                if !shown.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        SectionLabel("Color de cada widget")
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("Elige un color solo para ese widget. «Como el resto» sigue el ajuste de arriba.").font(.caption).foregroundStyle(.secondary)
+                            ForEach(shown) { kind in
+                                HStack(spacing: 12) {
+                                    Text(kind.title).font(.callout.weight(.medium)).frame(width: 110, alignment: .leading)
+                                    TintPicker(selection: Binding(get: { settings.widgetLook.tint(kind) }, set: { settings.setStatsTint(kind, $0) }))
+                                    Spacer(minLength: 0)
+                                }
+                            }
+                        }.card()
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Fila de círculos de color para elegir el color de un widget
+private struct TintPicker: View {
+    @Binding var selection: WidgetTint
+
+    var body: some View {
+        HStack(spacing: 7) {
+            ForEach(WidgetTint.allCases) { tint in
+                let selected = selection == tint
+                Button { selection = tint } label: {
+                    ZStack {
+                        switch tint {
+                        case .global:
+                            Circle().strokeBorder(Color.secondary.opacity(0.6), style: StrokeStyle(lineWidth: 1.2, dash: [2.5, 2]))
+                            Text("=").font(.system(size: 10, weight: .bold)).foregroundStyle(.secondary)
+                        case .automatico:
+                            Circle().fill(Color.primary.opacity(0.14))
+                            Text("A").font(.system(size: 9.5, weight: .bold)).foregroundStyle(.primary)
+                        default:
+                            Circle().fill(tint.color ?? .clear)
+                            if tint == .blanco { Circle().strokeBorder(Color.primary.opacity(0.25), lineWidth: 1) }
+                        }
+                    }
+                    .frame(width: 20, height: 20)
+                    .overlay(Circle().strokeBorder(Theme.accent, lineWidth: 2).padding(-3).opacity(selected ? 1 : 0))
+                    .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .help(tint.title)
             }
         }
     }
@@ -721,7 +770,7 @@ private struct WidgetBarPreview: View {
                                 ZigzagShape().stroke(.white, style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round)).frame(width: 14, height: 16).padding(.horizontal, 8)
                             } else {
                                 let bar = WidgetBarView(kind: kind, reading: stats.reading, compact: settings.statsStyle == .compacto, padding: settings.statsSpacing.padding, look: settings.widgetLook)
-                                if settings.statsColor == .automatico { bar.colorInvert() } else { bar }
+                                if settings.widgetLook.usesTemplate(kind) { bar.colorInvert() } else { bar }
                             }
                         }
                     }

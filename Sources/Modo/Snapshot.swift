@@ -51,6 +51,7 @@ enum Snapshot {
             ("según la carga · mono · grande", WidgetLook(color: .segunCarga, font: .monoespaciada, size: .grande), false),
             ("acento · serif · pequeño", WidgetLook(color: .acento, font: .serif, size: .pequeno), true),
             ("blanco · sistema", WidgetLook(color: .blanco, font: .sistema), true),
+            ("por widget", WidgetLook(color: .automatico, tints: [.cpu: .azul, .ram: .salvia, .gpu: .rojo, .disk: .ocre, .temp: .arcilla, .power: .blanco]), false),
         ]
         let styles = VStack(alignment: .leading, spacing: 6) {
             ForEach(looks.indices, id: \.self) { i in
@@ -58,7 +59,7 @@ enum Snapshot {
                     Text(looks[i].0).font(.system(size: 9)).foregroundStyle(.white.opacity(0.6)).frame(width: 150, alignment: .leading)
                     ForEach(WidgetKind.allCases.filter { $0 != .modes }) { kind in
                         if let img = widgetMenuBarImage(kind, reading: stats.reading, compact: looks[i].2, padding: 6, look: looks[i].1) {
-                            if looks[i].1.color == .automatico { Image(nsImage: img).renderingMode(.template).foregroundStyle(.white) } else { Image(nsImage: img) }
+                            if looks[i].1.usesTemplate(kind) { Image(nsImage: img).renderingMode(.template).foregroundStyle(.white) } else { Image(nsImage: img) }
                         }
                     }
                 }
@@ -162,7 +163,7 @@ enum Snapshot {
             print("ideas:", assistantState.assistant.phase, assistantState.assistant.ideas.map(\.title))
             await shot("18-asistente-ideas", PanelView(store: store, stats: stats, state: assistantState).frame(width: 1120, height: 900), wait: 1.5)
         }
-        await shot("10-panel-apariencia", PanelView(store: store, stats: stats, state: { let s = PanelState(); s.section = .apariencia; return s }()).frame(width: 1120, height: 640))
+        await shot("10-panel-apariencia", PanelView(store: store, stats: stats, state: { let s = PanelState(); s.section = .apariencia; return s }()).frame(width: 1120, height: 960))
         await shot("11-panel-permisos", PanelView(store: store, stats: stats, state: { let s = PanelState(); s.section = .permisos; return s }()).frame(width: 1120, height: 700))
         NSApp.terminate(nil)
     }

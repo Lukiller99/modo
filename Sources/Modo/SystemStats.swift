@@ -522,7 +522,8 @@ struct WidgetBarView: View {
     }
     /// Automático = imagen «plantilla» (macOS la pinta del color de la barra); los demás, color propio
     private var textColor: Color {
-        switch look.color {
+        if let own = look.tint(kind).color { return own }
+        return switch look.color {
         case .automatico: .black
         case .blanco: .white
         case .acento: Theme.accent
@@ -583,6 +584,6 @@ func widgetMenuBarImage(_ kind: WidgetKind, reading: StatsStore.Reading, compact
     let renderer = ImageRenderer(content: WidgetBarView(kind: kind, reading: reading, compact: compact, padding: padding, look: look))
     renderer.scale = NSScreen.main?.backingScaleFactor ?? 2
     guard let image = renderer.nsImage else { return nil }
-    image.isTemplate = look.color == .automatico      // plantilla: la pinta macOS; con color propio, tal cual
+    image.isTemplate = look.usesTemplate(kind)      // plantilla: la pinta macOS; con color propio, tal cual
     return image
 }

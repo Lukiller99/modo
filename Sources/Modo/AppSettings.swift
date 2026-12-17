@@ -99,11 +99,58 @@ enum StatsSize: String, CaseIterable, Identifiable {
     var scale: CGFloat { switch self { case .pequeno: 0.92; case .normal: 1; case .grande: 1.1 } }
 }
 
+/// Color propio de un widget (anula el ajuste general)
+enum WidgetTint: String, CaseIterable, Identifiable {
+    case global, automatico, blanco, acento, azul, salvia, lavanda, turquesa, arcilla, ocre, rojo
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .global: "Como el resto"
+        case .automatico: "Automático (color de la barra)"
+        case .blanco: "Blanco"
+        case .acento: "Color de acento"
+        case .azul: "Azul"
+        case .salvia: "Salvia"
+        case .lavanda: "Lavanda"
+        case .turquesa: "Turquesa"
+        case .arcilla: "Arcilla"
+        case .ocre: "Ocre"
+        case .rojo: "Rojo"
+        }
+    }
+    /// nil: sin color fijo (sigue el ajuste general o el automático)
+    var color: Color? {
+        switch self {
+        case .global, .automatico: nil
+        case .blanco: .white
+        case .acento: Theme.accent
+        case .azul: Theme.cpu
+        case .salvia: Theme.ram
+        case .lavanda: Theme.gpu
+        case .turquesa: Theme.disk
+        case .arcilla: Theme.temp
+        case .ocre: Theme.power
+        case .rojo: Theme.bad
+        }
+    }
+}
+
 /// Cómo se pintan los widgets de la barra: color, tipografía y tamaño
 struct WidgetLook: Equatable {
     var color: StatsColor = .automatico
     var font: StatsFont = .redondeada
     var size: StatsSize = .normal
+    var tints: [WidgetKind: WidgetTint] = [:]       // color propio de cada widget
+
+    func tint(_ kind: WidgetKind) -> WidgetTint { tints[kind] ?? .global }
+    /// ¿Este widget se pinta como imagen «plantilla» (del color de la barra)?
+    func usesTemplate(_ kind: WidgetKind) -> Bool {
+        switch tint(kind) {
+        case .global: color == .automatico
+        case .automatico: true
+        default: false
+        }
+    }
 }
 
 /// Ajustes de la app que se guardan en UserDefaults. Una sola copia compartida: la leen la ventana, el panel y la barra de menú.
@@ -121,6 +168,7 @@ final class AppSettings {
     private(set) var statsColor: StatsColor
     private(set) var statsFont: StatsFont
     private(set) var statsSize: StatsSize
+    private(set) var statsTints: [WidgetKind: WidgetTint]
     @ObservationIgnored var onChange: (() -> Void)?
 
     private init() {
@@ -135,9 +183,14 @@ final class AppSettings {
         statsColor = StatsColor(rawValue: d.string(forKey: "stats.color") ?? "") ?? .automatico
         statsFont = StatsFont(rawValue: d.string(forKey: "stats.font") ?? "") ?? .redondeada
         statsSize = StatsSize(rawValue: d.string(forKey: "stats.size") ?? "") ?? .normal
+        let saved = d.dictionary(forKey: "stats.tints") as? [String: String] ?? [:]
+        statsTints = Dictionary(uniqueKeysWithValues: saved.compactMap { key, value in
+            guard let kind = WidgetKind(rawValue: key), let tint = WidgetTint(rawValue: value) else { return nil }
+            return (kind, tint)
+        })
     }
 
-    var widgetLook: WidgetLook { WidgetLook(color: statsColor, font: statsFont, size: statsSize) }
+    var widgetLook: WidgetLook { WidgetLook(color: statsColor, font: statsFont, size: statsSize, tints: statsTints) }
 
     func apply() { NSApp.appearance = appearance.nsAppearance }
 
@@ -149,5 +202,10 @@ final class AppSettings {
     func setStatsColor(_ value: StatsColor) { statsColor = value; UserDefaults.standard.set(value.rawValue, forKey: "stats.color"); onChange?() }
     func setStatsFont(_ value: StatsFont) { statsFont = value; UserDefaults.standard.set(value.rawValue, forKey: "stats.font"); onChange?() }
     func setStatsSize(_ value: StatsSize) { statsSize = value; UserDefaults.standard.set(value.rawValue, forKey: "stats.size"); onChange?() }
+    func setStatsTint(_ kind: WidgetKind, _ value: WidgetTint) {
+        if value == .global { statsTints[kind] = nil } else { statsTints[kind] = value }
+        UserDefaults.standard.set(Dictionary(uniqueKeysWithValues: statsTints.map { ($0.key.rawValue, $0.value.rawValue) }), forKey: "stats.tints")
+        onChange?()
+    }
     func setStatsStyle(_ value: StatsStyle) { statsStyle = value; UserDefaults.standard.set(value.rawValue, forKey: "stats.style"); onChange?() }
 }
