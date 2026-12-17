@@ -677,6 +677,24 @@ private struct AppearancePane: View {
                             ForEach(StatsSpacing.allCases) { Text($0.title).tag($0) }
                         }.labelsHidden().pickerStyle(.segmented).frame(width: 190)
                     }
+                    Divider()
+                    SettingRow(title: "Color de los números", detail: "Automático se adapta a la barra. «Según la carga» pasa de verde a ámbar y rojo; «Por dato» da un color a cada widget.") {
+                        Picker("", selection: Binding(get: { settings.statsColor }, set: { settings.setStatsColor($0) })) {
+                            ForEach(StatsColor.allCases) { Text($0.title).tag($0) }
+                        }.labelsHidden().pickerStyle(.menu).frame(width: 190)
+                    }
+                    Divider()
+                    SettingRow(title: "Tipografía") {
+                        Picker("", selection: Binding(get: { settings.statsFont }, set: { settings.setStatsFont($0) })) {
+                            ForEach(StatsFont.allCases) { Text($0.title).tag($0) }
+                        }.labelsHidden().pickerStyle(.menu).frame(width: 190)
+                    }
+                    Divider()
+                    SettingRow(title: "Tamaño") {
+                        Picker("", selection: Binding(get: { settings.statsSize }, set: { settings.setStatsSize($0) })) {
+                            ForEach(StatsSize.allCases) { Text($0.title).tag($0) }
+                        }.labelsHidden().pickerStyle(.segmented).frame(width: 190)
+                    }
                 }.card()
             }
         }
@@ -702,7 +720,8 @@ private struct WidgetBarPreview: View {
                             if kind == .modes {
                                 ZigzagShape().stroke(.white, style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round)).frame(width: 14, height: 16).padding(.horizontal, 8)
                             } else {
-                                WidgetBarView(kind: kind, reading: stats.reading, compact: settings.statsStyle == .compacto, padding: settings.statsSpacing.padding).colorInvert()
+                                let bar = WidgetBarView(kind: kind, reading: stats.reading, compact: settings.statsStyle == .compacto, padding: settings.statsSpacing.padding, look: settings.widgetLook)
+                                if settings.statsColor == .automatico { bar.colorInvert() } else { bar }
                             }
                         }
                     }

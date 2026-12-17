@@ -488,9 +488,48 @@ struct WidgetBarView: View {
     let reading: StatsStore.Reading
     var compact = false
     var padding: CGFloat = 8
+    var look = WidgetLook()
 
     private func pct(_ v: Double?) -> String { v.map { "\(Int(($0 * 100).rounded()))%" } ?? "—" }
     private func deg(_ v: Double?) -> String { v.map { "\(Int($0.rounded()))°" } ?? "—" }
+
+    private var scale: CGFloat { look.size.scale }
+    private var design: Font.Design { look.font.design }
+    private var labelDesign: Font.Design { look.font == .redondeada ? .default : look.font.design }
+
+    /// 0…1: qué tan «lleno» está lo que mide el widget (para colorear según la carga)
+    private var fraction: Double {
+        switch kind {
+        case .cpu: reading.cpu ?? 0
+        case .gpu: reading.gpu ?? 0
+        case .ram: reading.ram ?? 0
+        case .disk: reading.ssd ?? 0
+        case .power: min((reading.power ?? 0) / 60, 1)
+        case .temp: min(((reading.coreTemp ?? reading.cpuTemp) ?? 0) / 100, 1)
+        default: 0
+        }
+    }
+    private var dataColor: Color {
+        switch kind {
+        case .cpu: Theme.cpu
+        case .gpu: Theme.gpu
+        case .ram: Theme.ram
+        case .disk: Theme.disk
+        case .power: Theme.power
+        case .temp: Theme.temp
+        default: Theme.accent
+        }
+    }
+    /// Automático = imagen «plantilla» (macOS la pinta del color de la barra); los demás, color propio
+    private var textColor: Color {
+        switch look.color {
+        case .automatico: .black
+        case .blanco: .white
+        case .acento: Theme.accent
+        case .porDato: Theme.level(fraction, base: dataColor)
+        case .segunCarga: Theme.level(fraction, base: Theme.good)
+        }
+    }
 
     private var label: String { kind == .disk ? "SSD" : kind.title.uppercased() }
     private var value: String {
@@ -506,8 +545,8 @@ struct WidgetBarView: View {
 
     private func tempLine(_ symbol: String, _ value: Double?) -> some View {
         HStack(spacing: 3) {
-            Image(systemName: symbol).font(.system(size: 8, weight: .semibold)).opacity(0.65)
-            Text(deg(value)).font(.system(size: 10.5, weight: .semibold, design: .rounded)).monospacedDigit()
+            Image(systemName: symbol).font(.system(size: 8 * scale, weight: .semibold)).opacity(0.65)
+            Text(deg(value)).font(.system(size: 10.5 * scale, weight: .semibold, design: design)).monospacedDigit()
         }
     }
 
@@ -515,7 +554,7 @@ struct WidgetBarView: View {
         Group {
             if kind == .temp {
                 if compact {
-                    Text("\(deg(reading.coreTemp ?? reading.cpuTemp)) \(deg(reading.gpuTemp))").font(.system(size: 12, weight: .semibold, design: .rounded)).monospacedDigit()
+                    Text("\(deg(reading.coreTemp ?? reading.cpuTemp)) \(deg(reading.gpuTemp))").font(.system(size: 12 * scale, weight: .semibold, design: design)).monospacedDigit()
                 } else {
                     // Arriba la CPU y abajo la GPU, cada una con su iconito
                     VStack(alignment: .trailing, spacing: -1.5) {
@@ -524,26 +563,26 @@ struct WidgetBarView: View {
                     }
                 }
             } else if compact {
-                Text("\(label) \(value)").font(.system(size: 12, weight: .semibold, design: .rounded)).monospacedDigit()
+                Text("\(label) \(value)").font(.system(size: 12 * scale, weight: .semibold, design: design)).monospacedDigit()
             } else {
                 VStack(spacing: -1.5) {
-                    Text(label).font(.system(size: 8.5, weight: .semibold)).opacity(0.65)
-                    Text(value).font(.system(size: 11.5, weight: .semibold, design: .rounded)).monospacedDigit()
+                    Text(label).font(.system(size: 8.5 * scale, weight: .semibold, design: labelDesign)).opacity(0.65)
+                    Text(value).font(.system(size: 11.5 * scale, weight: .semibold, design: design)).monospacedDigit()
                 }
                 .frame(minWidth: 36)
             }
         }
-        .foregroundStyle(.black)    // imagen «plantilla»: macOS la pinta del color de la barra de menú
+        .foregroundStyle(textColor)
         .padding(.horizontal, padding)
         .frame(height: 22)
     }
 }
 
 @MainActor
-func widgetMenuBarImage(_ kind: WidgetKind, reading: StatsStore.Reading, compact: Bool, padding: CGFloat) -> NSImage? {
-    let renderer = ImageRenderer(content: WidgetBarView(kind: kind, reading: reading, compact: compact, padding: padding))
+func widgetMenuBarImage(_ kind: WidgetKind, reading: StatsStore.Reading, compact: Bool, padding: CGFloat, look: WidgetLook = WidgetLook()) -> NSImage? {
+    let renderer = ImageRenderer(content: WidgetBarView(kind: kind, reading: reading, compact: compact, padding: padding, look: look))
     renderer.scale = NSScreen.main?.backingScaleFactor ?? 2
     guard let image = renderer.nsImage else { return nil }
-    image.isTemplate = true
+    image.isTemplate = look.color == .automatico      // plantilla: la pinta macOS; con color propio, tal cual
     return image
 }

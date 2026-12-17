@@ -45,6 +45,30 @@ enum Snapshot {
         if let tiff = r.nsImage?.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff), let png = rep.representation(using: .png, properties: [:]) {
             try? png.write(to: URL(fileURLWithPath: "\(dir)/0-barra.png"))
         }
+        // Varios estilos de la barra (solo para comprobar color, tipografía y tamaño)
+        let looks: [(String, WidgetLook, Bool)] = [
+            ("automático", WidgetLook(), false), ("por dato · redondeada", WidgetLook(color: .porDato), false),
+            ("según la carga · mono · grande", WidgetLook(color: .segunCarga, font: .monoespaciada, size: .grande), false),
+            ("acento · serif · pequeño", WidgetLook(color: .acento, font: .serif, size: .pequeno), true),
+            ("blanco · sistema", WidgetLook(color: .blanco, font: .sistema), true),
+        ]
+        let styles = VStack(alignment: .leading, spacing: 6) {
+            ForEach(looks.indices, id: \.self) { i in
+                HStack(spacing: 10) {
+                    Text(looks[i].0).font(.system(size: 9)).foregroundStyle(.white.opacity(0.6)).frame(width: 150, alignment: .leading)
+                    ForEach(WidgetKind.allCases.filter { $0 != .modes }) { kind in
+                        if let img = widgetMenuBarImage(kind, reading: stats.reading, compact: looks[i].2, padding: 6, look: looks[i].1) {
+                            if looks[i].1.color == .automatico { Image(nsImage: img).renderingMode(.template).foregroundStyle(.white) } else { Image(nsImage: img) }
+                        }
+                    }
+                }
+            }
+        }.padding(12).background(Color(white: 0.12))
+        let r2 = ImageRenderer(content: styles); r2.scale = 3
+        if let tiff = r2.nsImage?.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff), let png = rep.representation(using: .png, properties: [:]) {
+            try? png.write(to: URL(fileURLWithPath: "\(dir)/0b-estilos.png"))
+        }
+        if ProcessInfo.processInfo.environment["MODO_SNAPSHOT_BAR"] != nil { return }
         for _ in 0..<5 { stats.refresh(); try? await Task.sleep(for: .milliseconds(800)) }   // historial y procesos de ejemplo
         PopoverTracker.shared.set(.cpu, open: true); PopoverTracker.shared.set(.ram, open: true)
 

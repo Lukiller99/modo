@@ -78,7 +78,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private func updateImages() {
         for (kind, item) in items {
             if kind == .modes { updateModesIcon(); continue }
-            item.button?.image = widgetMenuBarImage(kind, reading: stats.reading, compact: settings.statsStyle == .compacto, padding: settings.statsSpacing.padding)
+            item.button?.image = widgetMenuBarImage(kind, reading: stats.reading, compact: settings.statsStyle == .compacto, padding: settings.statsSpacing.padding, look: settings.widgetLook)
         }
     }
 

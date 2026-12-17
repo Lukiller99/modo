@@ -68,6 +68,44 @@ enum StatsSpacing: String, CaseIterable, Identifiable {
     var padding: CGFloat { switch self { case .compacto: 2; case .normal: 8; case .amplio: 14 } }
 }
 
+/// Color de los números de los widgets en la barra de menú
+enum StatsColor: String, CaseIterable, Identifiable {
+    case automatico, porDato, segunCarga, acento, blanco
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .automatico: "Automático"
+        case .porDato: "Por dato"
+        case .segunCarga: "Según la carga"
+        case .acento: "Color de acento"
+        case .blanco: "Blanco"
+        }
+    }
+}
+
+/// Tipografía de los números
+enum StatsFont: String, CaseIterable, Identifiable {
+    case redondeada, sistema, monoespaciada, serif
+    var id: String { rawValue }
+    var title: String { rawValue.capitalized }
+    var design: Font.Design { switch self { case .redondeada: .rounded; case .sistema: .default; case .monoespaciada: .monospaced; case .serif: .serif } }
+}
+
+/// Tamaño de los números
+enum StatsSize: String, CaseIterable, Identifiable {
+    case pequeno, normal, grande
+    var id: String { rawValue }
+    var title: String { self == .pequeno ? "Pequeño" : rawValue.capitalized }
+    var scale: CGFloat { switch self { case .pequeno: 0.92; case .normal: 1; case .grande: 1.1 } }
+}
+
+/// Cómo se pintan los widgets de la barra: color, tipografía y tamaño
+struct WidgetLook: Equatable {
+    var color: StatsColor = .automatico
+    var font: StatsFont = .redondeada
+    var size: StatsSize = .normal
+}
+
 /// Ajustes de la app que se guardan en UserDefaults. Una sola copia compartida: la leen la ventana, el panel y la barra de menú.
 @MainActor
 @Observable
@@ -80,6 +118,9 @@ final class AppSettings {
     private(set) var statsInterval: Double      // segundos entre lecturas
     private(set) var statsStyle: StatsStyle
     private(set) var statsSpacing: StatsSpacing
+    private(set) var statsColor: StatsColor
+    private(set) var statsFont: StatsFont
+    private(set) var statsSize: StatsSize
     @ObservationIgnored var onChange: (() -> Void)?
 
     private init() {
@@ -91,7 +132,12 @@ final class AppSettings {
         statsInterval = interval > 0 ? interval : 2
         statsStyle = StatsStyle(rawValue: d.string(forKey: "stats.style") ?? "") ?? .apilado
         statsSpacing = StatsSpacing(rawValue: d.string(forKey: "stats.spacing") ?? "") ?? .normal
+        statsColor = StatsColor(rawValue: d.string(forKey: "stats.color") ?? "") ?? .automatico
+        statsFont = StatsFont(rawValue: d.string(forKey: "stats.font") ?? "") ?? .redondeada
+        statsSize = StatsSize(rawValue: d.string(forKey: "stats.size") ?? "") ?? .normal
     }
+
+    var widgetLook: WidgetLook { WidgetLook(color: statsColor, font: statsFont, size: statsSize) }
 
     func apply() { NSApp.appearance = appearance.nsAppearance }
 
@@ -100,5 +146,8 @@ final class AppSettings {
     func setShowModeName(_ value: Bool) { showModeName = value; UserDefaults.standard.set(value, forKey: "ui.showModeName"); onChange?() }
     func setStatsInterval(_ value: Double) { statsInterval = value; UserDefaults.standard.set(value, forKey: "stats.interval"); onChange?() }
     func setStatsSpacing(_ value: StatsSpacing) { statsSpacing = value; UserDefaults.standard.set(value.rawValue, forKey: "stats.spacing"); onChange?() }
+    func setStatsColor(_ value: StatsColor) { statsColor = value; UserDefaults.standard.set(value.rawValue, forKey: "stats.color"); onChange?() }
+    func setStatsFont(_ value: StatsFont) { statsFont = value; UserDefaults.standard.set(value.rawValue, forKey: "stats.font"); onChange?() }
+    func setStatsSize(_ value: StatsSize) { statsSize = value; UserDefaults.standard.set(value.rawValue, forKey: "stats.size"); onChange?() }
     func setStatsStyle(_ value: StatsStyle) { statsStyle = value; UserDefaults.standard.set(value.rawValue, forKey: "stats.style"); onChange?() }
 }
