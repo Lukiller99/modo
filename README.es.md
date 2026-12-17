@@ -70,9 +70,9 @@ Elige con qué piensa:
 | Claude (API) / GPT (API) | Con tu clave de API, guardada en el **Llavero de macOS** (nunca en un archivo). Se paga por uso. |
 | Modelo local | Usa tu Ollama en `127.0.0.1`. No sale nada de tu Mac. |
 
-**Qué se envía:** tu petición, los nombres de las apps instaladas y los nombres de tus modos. Nada más: ni archivos, ni contenido de tus apps, ni tu usuario. Con la opción local no sale nada del Mac.
+**Qué se envía:** tu petición, los nombres de las apps instaladas, los nombres de los servicios de launchd que ve Modo (para escribir bien `launchctl start …`) y los nombres de tus modos. Nada más: ni archivos, ni contenido de tus apps, ni tu usuario. Con la opción local no sale nada del Mac.
 
-**Qué no puede hacer:** el asistente solo propone. Se descartan las apps que no existan, y **no puede escribir los comandos de Terminal** de «Al entrar / Al salir»: esos solo los escribes tú. Es un modelo de lenguaje y puede equivocarse o ser demasiado atrevido: lee siempre el borrador (y su nota) antes de guardar.
+**Qué puede y qué no:** el asistente solo propone. Se descartan las apps que no existan. Puede rellenar los comandos de Terminal opcionales de «Al entrar / Al salir» (por ejemplo `launchctl start …` para levantar un servicio), pero **solo se ejecutan si pulsas Guardar** y aparecen en el editor para que los leas. Como red de seguridad básica, Modo descarta los comandos que usan `sudo`, `rm -r`/`-f`, descargan de internet, tocan discos, apagan o reinician el Mac, o arrancan un servicio que no existe. Ese filtro no es una garantía: es un modelo de lenguaje y puede equivocarse o ser demasiado atrevido, así que lee siempre el borrador (y su nota) antes de guardar.
 
 > Probado con Claude por suscripción. Codex, las APIs de Claude y OpenAI y Ollama están implementados pero tienen poco uso real; si alguno falla, el error se muestra en pantalla y puedes abrir un *issue*.
 

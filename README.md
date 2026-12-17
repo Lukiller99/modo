@@ -72,9 +72,9 @@ Choose what it thinks with:
 | Claude (API) / GPT (API) | With your API key, stored in the **macOS Keychain** (never in a file). Pay per use. |
 | Local model | Uses your Ollama at `127.0.0.1`. Nothing leaves your Mac. |
 
-**What is sent:** your request, the names of installed apps and the names of your modes. Nothing else: no files, no content of your apps, no username. With the local option nothing leaves the Mac.
+**What is sent:** your request, the names of installed apps, the names of the launchd services Modo can see (so it can write `launchctl start …` correctly) and the names of your modes. Nothing else: no files, no content of your apps, no username. With the local option nothing leaves the Mac.
 
-**What it can't do:** the assistant only proposes. Apps that don't exist are discarded, and it **can't write the Terminal commands** of «On enter / On leave»: only you write those. It is a language model and can be wrong or too bold: always read the draft (and its note) before saving.
+**What it can and can't do:** the assistant only proposes. Apps that don't exist are discarded. It can fill in the optional Terminal commands of «On enter / On leave» (for example `launchctl start …` to bring a service up), but **they only run if you press Save**, and they appear in the editor for you to read. As a basic safety net, Modo discards commands that use `sudo`, `rm -r`/`-f`, download from the internet, touch disks, shut down or restart the Mac, or start a service that doesn't exist. That filter is not a guarantee: it is a language model and can be wrong or too bold, so always read the draft (and its note) before saving.
 
 > Tested with Claude via subscription. Codex, the Claude and OpenAI APIs and Ollama are implemented but barely used in practice; if one fails, the error is shown on screen and you can open an *issue*.
 

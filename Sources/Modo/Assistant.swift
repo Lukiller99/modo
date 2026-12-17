@@ -254,7 +254,7 @@ final class AssistantStore {
 
     @MainActor static func describe(_ d: ModoStore.Draft) -> String {
         let object: [String: Any] = ["name": d.id, "description": d.desc, "keep": ModoStore.items(d.keep), "open": ModoStore.items(d.open), "urls": ModoStore.items(d.urls),
-                                     "keepAwake": d.keepAwake, "muteSound": d.muteSound]
+                                     "keepAwake": d.keepAwake, "muteSound": d.muteSound, "runOnStart": d.runOnStart, "runOnLeave": d.runOnLeave]
         let data = (try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])) ?? Data()
         return String(decoding: data, as: UTF8.self)
     }
@@ -303,14 +303,19 @@ final class AssistantStore {
          "urls": ["https://… direcciones que se abren"],
          "keepAwake": true o false,
          "muteSound": true o false (silenciar el sonido mientras dura el modo),
+         "runOnStart": "comando de Terminal que se ejecuta al entrar, o \"\" si no hace falta",
+         "runOnLeave": "comando de Terminal que se ejecuta al salir, o \"\" si no hace falta",
          "note": "una frase opcional para la persona: qué decidiste y por qué"}
         Reglas:
         - Todo lo que no esté en «keep» se cierra. Sé conservador: mejor dejar una app de más que cerrar algo útil.
         - Usa SOLO apps de esta lista, con el nombre exacto: \(c.apps.joined(separator: ", ")).
-        - No puedes configurar servicios, comandos de Terminal ni Ollama: eso lo hace la persona.
+        - Los comandos de Terminal («runOnStart» al entrar, «runOnLeave» al salir) son OPCIONALES: ponlos solo si la persona los pide o si hacen falta para lo que pide. \
+        Deben ser UNA sola línea de zsh; para varios comandos, sepáralos con «;». Que sean cortos, seguros y reversibles (lo que se enciende al entrar, se apaga al salir).
+        - Para arrancar o parar un servicio usa «launchctl start ETIQUETA» y «launchctl stop ETIQUETA» con una etiqueta EXACTA de esta lista: \(c.services.isEmpty ? "(no hay servicios)" : c.services.joined(separator: ", ")). Nunca uses «sudo».
+        - Prohibido en los comandos: sudo, rm -r / rm -f, descargar y ejecutar (curl, wget), formatear o borrar discos, apagar o reiniciar el Mac. Se descartarán.
         - Finder, Claude y Modo siempre se quedan abiertos; no hace falta ponerlos.
         - Estos nombres ya existen, elige otro: \(c.existingModes.joined(separator: ", ")).
-        - No inventes apps, servicios ni direcciones.\(editing)
+        - No inventes apps, servicios ni direcciones. Los comandos los revisa la persona antes de guardar.\(editing)
         """
     }
 
@@ -397,6 +402,24 @@ final class AssistantStore {
         }.value
     }
 
+    /// Por qué un comando propuesto por el modelo no se acepta (nil si pasa el filtro). No es una garantía: es una red de seguridad básica
+    nonisolated static func unsafeReason(_ command: String) -> String? {
+        if command.count > 300 { return "demasiado largo" }
+        let rules: [(String, String)] = [
+            (#"\bsudo\b"#, "usa sudo"),
+            (#"\brm\s+-[A-Za-z]*[rRfF]"#, "borra archivos con rm -r / -f"),
+            (#"\b(curl|wget)\b"#, "descarga de internet"),
+            (#"\|\s*(sudo\s+)?(ba|z|da)?sh\b"#, "ejecuta lo que recibe por tubería"),
+            (#"\b(mkfs|fdisk)\b|\bdiskutil\s+(erase|reformat|partition|secure)"#, "toca los discos"),
+            (#"\bdd\s+if="#, "usa dd"),
+            (#"\b(reboot|halt)\b|(^|[;&|]\s*)shutdown\b"#, "apaga o reinicia el Mac"),
+            (#">\s*/dev/|\bchmod\s+-R|\bchown\b"#, "cambia permisos o dispositivos"),
+            (#"\.(zshrc|zprofile|bashrc|bash_profile)\b"#, "toca archivos de arranque del shell"),
+        ]
+        for (pattern, why) in rules where command.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil { return why }
+        return nil
+    }
+
     // MARK: De la respuesta al borrador (con validación: el modelo puede equivocarse)
 
     @MainActor
@@ -440,8 +463,29 @@ final class AssistantStore {
         d.urls = list("urls", b.urls).filter { $0.hasPrefix("https://") || $0.hasPrefix("http://") }.joined(separator: ", ")
         d.keepAwake = flag("keepAwake", b.keepAwake)
         d.muteSound = flag("muteSound", b.muteSound)
-        // Los comandos de Terminal (runOnStart / runOnLeave) los escribe solo la persona: el asistente no los toca y se conservan tal cual
-        // Servicios, simuladores y Ollama tampoco los toca el asistente: se conservan como estaban
+        // Comandos de Terminal: el modelo los propone, pero se limpian y se descartan los peligrosos; la persona los revisa antes de guardar
+        var proposed = false
+        func command(_ key: String, _ fallback: String) -> String {
+            guard let raw = object[key] as? String else { return fallback }
+            let line = raw.replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespacesAndNewlines)
+            if line.isEmpty { return "" }
+            if let why = unsafeReason(line) { notes.append("Quité un comando (\(why)): \(line.prefix(60))…"); return fallback }
+            // «launchctl start/stop ETIQUETA»: la etiqueta tiene que existir de verdad
+            let known = Set(context.services).union(context.extraServices)
+            if let regex = try? NSRegularExpression(pattern: #"launchctl\s+(?:start|stop)\s+([^\s;&|]+)"#) {
+                for m in regex.matches(in: line, range: NSRange(line.startIndex..., in: line)) {
+                    if let r = Range(m.range(at: 1), in: line), !known.contains(String(line[r])) {
+                        notes.append("Quité un comando: el servicio «\(line[r])» no existe."); return fallback
+                    }
+                }
+            }
+            if line != fallback { proposed = true }
+            return line
+        }
+        d.runOnStart = command("runOnStart", b.runOnStart)
+        d.runOnLeave = command("runOnLeave", b.runOnLeave)
+        if proposed { notes.append("Escribí comandos de Terminal en «Avanzado»: léelos antes de guardar, se ejecutan con tu usuario.") }
+        // Servicios, simuladores y Ollama no los toca el asistente: se conservan como estaban
         d.error = nil
         if let note = object["note"] as? String, !note.isEmpty { notes.insert(note, at: 0) }
         d.note = notes.isEmpty ? nil : notes.joined(separator: " ")

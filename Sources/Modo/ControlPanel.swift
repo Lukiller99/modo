@@ -330,7 +330,7 @@ private struct AssistantPane: View {
                     VStack(spacing: 8) { ForEach(AssistantProvider.allCases) { providerRow($0) } }
                 }
                 if assistant.provider.leavesMac {
-                    Text("Se envía tu petición y la lista de apps instaladas a \(assistant.provider.title.components(separatedBy: " (").first ?? ""). Nada más.")
+                    Text("Se envía tu petición, la lista de apps instaladas, los nombres de tus servicios y de tus modos a \(assistant.provider.title.components(separatedBy: " (").first ?? ""). Nada más.")
                         .font(.caption).foregroundStyle(.secondary)
                 } else {
                     Text("Todo se queda en tu Mac.").font(.caption).foregroundStyle(.secondary)
