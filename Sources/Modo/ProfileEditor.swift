@@ -28,7 +28,7 @@ struct ProfileEditor: View {
                 VStack(alignment: .leading, spacing: 10) {
                     field("Al entrar, ejecutar", "Comando de Terminal (opcional)", d.runOnStart)
                     field("Al salir, ejecutar", "Comando de Terminal (opcional)", d.runOnLeave)
-                    Text("Se ejecutan con tu usuario. Úsalos solo si sabes lo que hacen. Por ejemplo, «xcrun simctl shutdown all» apaga los simuladores de iOS, «ollama stop llama3.2» libera un modelo y «launchctl stop ETIQUETA» para un servicio.")
+                    Text("Se ejecutan con tu usuario. Úsalos solo si sabes lo que hacen. Para varios comandos, sepáralos con «;» (no con comas): «xcrun simctl shutdown all; ollama stop llama3.2». Otros ejemplos: «launchctl stop ETIQUETA» para un servicio y «launchctl start ETIQUETA» para encenderlo.")
                         .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }.card()
                 // Opciones de versiones anteriores: ya no se editan aquí (se usan comandos). Si el modo las tiene, siguen funcionando y se puede quitarlas.
