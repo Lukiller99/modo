@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security vulnerability / Reportar una vulnerabilidad
+    url: https://github.com/Lukiller99/modo/security/advisories/new
+    about: Please report security problems privately here, not in a public issue.
