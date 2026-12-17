@@ -939,7 +939,7 @@ private struct GeneralPane: View {
                 HStack(spacing: 12) {
                     ModoLogo(size: 40)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Modo 0.1").font(.callout.weight(.semibold))
+                        Text("Modo \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")").font(.callout.weight(.semibold))
                         Text(L("Cambia tu Mac de modo: cierra, abre y enciende lo que cada situación necesita.")).font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
