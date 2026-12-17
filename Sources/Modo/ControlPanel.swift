@@ -322,18 +322,19 @@ private struct AssistantPane: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 22) {
                 Text(L("Cuéntale qué quieres y te prepara un modo. Tú lo revisas antes de guardarlo.")).font(.callout).foregroundStyle(.secondary)
                 requestCard
                 VStack(alignment: .leading, spacing: 8) {
                     SectionLabel(L("Con qué piensa"))
-                    VStack(spacing: 8) { ForEach(AssistantProvider.allCases) { providerRow($0) } }
+                    VStack(spacing: 10) { ForEach(AssistantProvider.allCases) { providerRow($0) } }
                 }
                 if assistant.provider.leavesMac {
-                    Text(L("Se envía tu petición, la lista de apps instaladas, los nombres de tus servicios y de tus modos a %@. Nada más.", assistant.provider.title.components(separatedBy: " (").first ?? ""))
+                    Label { Text(L("Se envía tu petición, la lista de apps instaladas, los nombres de tus servicios y de tus modos a %@. Nada más.", assistant.provider.title.components(separatedBy: " (").first ?? "")).fixedSize(horizontal: false, vertical: true) }
+                        icon: { Image(systemName: "paperplane") }
                         .font(.caption).foregroundStyle(.secondary)
                 } else {
-                    Text(L("Todo se queda en tu Mac.")).font(.caption).foregroundStyle(.secondary)
+                    Label(L("Todo se queda en tu Mac."), systemImage: "lock.shield").font(.caption).foregroundStyle(.secondary)
                 }
             }
             .frame(maxWidth: 720, alignment: .leading)
@@ -347,7 +348,7 @@ private struct AssistantPane: View {
         let editing = assistant.target != nil
         let empty = assistant.request.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         let blocked = !assistant.isReady(assistant.provider) || assistant.phase == .working
-        return VStack(alignment: .leading, spacing: 12) {
+        return VStack(alignment: .leading, spacing: 14) {
             // ¿Modo nuevo o uno que ya existe?
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 6) {
@@ -371,8 +372,9 @@ private struct AssistantPane: View {
             }
             TextField(editing ? L("Qué quieres cambiar. Ej.: añade Spotify y no cierres el navegador") : L("Ej.: un modo para grabar vídeo: cierra lo que no uso y deja solo OBS y el navegador"),
                       text: $assistant.request, axis: .vertical)
-                .textFieldStyle(.plain).font(.callout).lineLimit(3...6)
-                .padding(10).background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.primary.opacity(0.07)))
+                .textFieldStyle(.plain).font(.callout).lineLimit(4...8)
+                .padding(12).background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.primary.opacity(0.07)))
+                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.primary.opacity(0.08), lineWidth: 1))
             if !editing, !assistant.ideas.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(L("Ideas")).font(.caption).foregroundStyle(.secondary)
@@ -415,7 +417,7 @@ private struct AssistantPane: View {
                 }
             }
         }
-        .card()
+        .card(padding: 16)
     }
 
     private func targetButton(_ title: String, symbol: String, selected: Bool, action: @escaping () -> Void) -> some View {
@@ -432,8 +434,8 @@ private struct AssistantPane: View {
         let ready = assistant.isReady(p)
         return VStack(alignment: .leading, spacing: 10) {
             Button { assistant.provider = p } label: {
-                HStack(spacing: 10) {
-                    IconBadge(symbol: p.symbol, tint: selected ? Theme.accent : Color.secondary, size: 30)
+                HStack(spacing: 12) {
+                    IconBadge(symbol: p.symbol, tint: selected ? Theme.accent : Color.secondary, size: 34)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(p.title).font(.callout.weight(.semibold))
                         Text(p.how).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -447,8 +449,10 @@ private struct AssistantPane: View {
             .buttonStyle(.plain)
             if selected { settings(p) }
         }
+        .padding(.horizontal, 14).padding(.vertical, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .solidCard(radius: 12, wash: selected ? Theme.accent.opacity(0.08) : .clear)
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(selected ? Theme.accent.opacity(0.5) : Color.clear, lineWidth: 1.2))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(selected ? Theme.accent.opacity(0.55) : Color.primary.opacity(0.07), lineWidth: selected ? 1.4 : 1))
     }
 
     @ViewBuilder
