@@ -80,7 +80,7 @@ struct MenuView: View {
         HStack(spacing: 8) {
             Button { Task { await store.stopMode() } } label: { Label(L("Detener y reabrir mis apps"), systemImage: "arrow.uturn.backward") }
                 .buttonStyle(SoftButtonStyle(fill: true)).disabled(store.current == nil)
-            Button { PanelController.shared.show() } label: { Image(systemName: "slider.horizontal.3") }
+            Button { PanelController.shared.show() } label: { Image(systemName: "gearshape.fill") }
                 .buttonStyle(SoftButtonStyle()).help(L("Abrir el Panel de control"))
             Button { NSApplication.shared.terminate(nil) } label: { Image(systemName: "power") }
                 .buttonStyle(SoftButtonStyle(tint: Theme.bad)).help(L("Salir de Modo"))

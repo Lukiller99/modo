@@ -83,7 +83,7 @@ private struct PanelShell<Content: View>: View {
                 Image(systemName: icon).font(.system(size: 12, weight: .semibold)).foregroundStyle(tint)
                 Text(title).font(.subheadline.weight(.semibold))
                 Spacer()
-                Button { PanelController.shared.show(.widgets) } label: { Image(systemName: "slider.horizontal.3").font(.system(size: 12)).foregroundStyle(.secondary) }
+                Button { PanelController.shared.show(.widgets) } label: { Image(systemName: "gearshape.fill").font(.system(size: 12)).foregroundStyle(.secondary) }
                     .buttonStyle(.plain).help(L("Ajustes de este widget"))
             }
             content

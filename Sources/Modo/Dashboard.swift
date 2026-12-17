@@ -265,8 +265,8 @@ struct DashboardPane: View {
         let ssd = stats.reading.ssd ?? 0
         let peak = max((stats.readHistory + stats.writeHistory).max() ?? 1, 1)
         let fan = stats.fans.first
-        // Siempre filas completas: 4 columnas si cabe (8 tarjetas = 2 filas), 2 en una ventana estrecha
-        let cols = Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .top), count: contentWidth >= 760 ? 4 : 2)
+        // Filas completas: 9 tarjetas = 3 columnas × 3 filas (2 columnas en una ventana estrecha)
+        let cols = Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .top), count: contentWidth >= 640 ? 3 : 2)
         let die = stats.sensors.filter { $0.name.contains("tdie") }.map(\.value)
         return LazyVGrid(columns: cols, spacing: 10) {
             LiveCard(title: "CPU", value: percent(cpu), caption: peakNote(stats.cpuHistory), detail: L("Usuario %@ · Sistema %@", percent(stats.cpuUser), percent(stats.cpuSystem)), tint: Theme.cpu, series: [(stats.cpuHistory, Theme.cpu)])
@@ -278,6 +278,9 @@ struct DashboardPane: View {
             LiveCard(title: L("Consumo"), value: stats.reading.power.map { String(format: "%.1f W", $0) } ?? "—", caption: L("Promedio %@ W", String(format: "%.1f", stats.powerAvg)), detail: L("Pico %@ W", String(format: "%.1f", stats.powerPeak)), tint: Theme.power,
                      series: [(stats.powerHistory, Theme.power)], maxValue: max(stats.powerHistory.max() ?? 10, 10))
             LiveCard(title: L("Energía hoy"), value: formatEnergy(stats.energyToday), caption: L("≈ %@ kWh al mes", String(format: "%.1f", stats.powerAvg * 24 * 30 / 1000)), detail: L("Esta sesión %@", formatEnergy(stats.energySession)), tint: Theme.power)
+            LiveCard(title: L("Red"), value: "↓ \(formatRate(stats.net.downRate))", caption: "↑ \(formatRate(stats.net.upRate))",
+                     detail: L("Sesión ↓ %@ · ↑ %@", formatBytes(stats.net.sessionDown), formatBytes(stats.net.sessionUp)), tint: Theme.accent,
+                     series: [(stats.downHistory, Theme.accent), (stats.upHistory, Theme.temp)], maxValue: max((stats.downHistory + stats.upHistory).max() ?? 1, 1))
             LiveCard(title: L("Ventilador"), value: fan.map { "\(Int($0.rpm.rounded()))" } ?? "—", caption: fan.map { $0.manual ? L("RPM · manual") : L("RPM · automático") } ?? L("Sin ventilador"), detail: fan.map { L("Rango %@–%@", String(Int($0.minRPM)), String(Int($0.maxRPM))) }, tint: Theme.cpu)
         }
     }

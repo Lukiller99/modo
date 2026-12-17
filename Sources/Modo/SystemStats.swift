@@ -67,6 +67,11 @@ struct DiskDetail: Equatable {
     var totalRead = 0.0, totalWritten = 0.0           // bytes desde que se fabricó el disco
 }
 
+struct NetDetail: Equatable {
+    var downRate = 0.0, upRate = 0.0                  // bytes/s
+    var sessionDown = 0.0, sessionUp = 0.0            // bytes desde que se abrió el panel
+}
+
 struct GPUDetail: Equatable {
     var renderer = 0.0, tiler = 0.0                   // 0…1
     var memory = 0.0                                  // bytes asignados
@@ -95,6 +100,11 @@ final class StatsStore {
     private(set) var cpuHistory: [Double] = []
     private(set) var gpuHistory: [Double] = []
     private(set) var ramHistory: [Double] = []
+    private(set) var net = NetDetail()
+    private(set) var downHistory: [Double] = []
+    private(set) var upHistory: [Double] = []
+    @ObservationIgnored private var lastNet: [String: (down: UInt32, up: UInt32)] = [:]
+    @ObservationIgnored private var lastNetAt: Date?
     private(set) var readHistory: [Double] = []
     private(set) var writeHistory: [Double] = []
     private(set) var cores: [Double] = []
@@ -182,6 +192,7 @@ final class StatsStore {
         if wants(.disk) { r.ssd = readDisk() }
         if wants(.temp) || wants(.cpu) || wants(.disk) || FanProfiles.shared.active == .freeze { readTemperatures(&r) }
         if wants(.power) { readPower(&r) }
+        if PanelVisibility.shared.windowOpen { readNetwork() } else { lastNet = [:]; lastNetAt = nil }
         if r != reading { reading = r }
         if let v = r.cpu { push(&cpuHistory, v) }
         if let v = r.gpu { push(&gpuHistory, v) }
@@ -306,6 +317,35 @@ final class StatsStore {
         }
         disk = d
         return 1 - Double(free) / Double(total)
+    }
+
+    /// Red: contadores de las interfaces físicas (Wi-Fi y Ethernet, «en*»). Son de 32 bits: se suman las diferencias, que aguantan el desbordamiento.
+    private func readNetwork() {
+        var ifap: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&ifap) == 0, let first = ifap else { return }
+        defer { freeifaddrs(ifap) }
+        var now: [String: (down: UInt32, up: UInt32)] = [:]
+        var p: UnsafeMutablePointer<ifaddrs>? = first
+        while let i = p {
+            defer { p = i.pointee.ifa_next }
+            guard let addr = i.pointee.ifa_addr, addr.pointee.sa_family == UInt8(AF_LINK), let raw = i.pointee.ifa_data else { continue }
+            let name = String(cString: i.pointee.ifa_name)
+            guard name.hasPrefix("en") else { continue }
+            let d = raw.assumingMemoryBound(to: if_data.self).pointee
+            now[name] = (d.ifi_ibytes, d.ifi_obytes)
+        }
+        let at = Date()
+        if let lastAt = lastNetAt, at.timeIntervalSince(lastAt) > 0.2 {
+            var down = 0.0, up = 0.0
+            for (name, v) in now { if let o = lastNet[name] { down += Double(v.down &- o.down); up += Double(v.up &- o.up) } }
+            let dt = at.timeIntervalSince(lastAt)
+            var n = net
+            n.downRate = down / dt; n.upRate = up / dt
+            n.sessionDown += down; n.sessionUp += up
+            net = n
+            push(&downHistory, n.downRate); push(&upHistory, n.upRate)
+        }
+        lastNet = now; lastNetAt = at
     }
 
     /// Bytes leídos y escritos por el disco interno (el controlador que más ha movido)
