@@ -7,14 +7,16 @@ import SwiftUI
 enum Snapshot {
     static func run(store: ModoStore, stats: StatsStore, dir: String) async {
         try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
-        NSApp.appearance = NSAppearance(named: .aqua)
+        // MODO_SNAPSHOT_DARK=1 → capturas en modo oscuro
+        let look = NSAppearance(named: ProcessInfo.processInfo.environment["MODO_SNAPSHOT_DARK"] != nil ? .darkAqua : .aqua)
+        NSApp.appearance = look
 
         func shot<V: View>(_ name: String, _ view: V, wait: Double = 0.7) async {
-            let host = NSHostingView(rootView: view.tint(Theme.accent))
+            let host = NSHostingView(rootView: view.background(Color(nsColor: .windowBackgroundColor)).tint(Theme.accent))
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 600), styleMask: [.borderless], backing: .buffered, defer: false)
             window.contentView = host
             window.backgroundColor = .windowBackgroundColor
-            window.appearance = NSAppearance(named: .aqua)
+            window.appearance = look
             window.setFrameOrigin(NSPoint(x: -4000, y: 0))
             window.orderFrontRegardless()
             try? await Task.sleep(for: .seconds(wait))

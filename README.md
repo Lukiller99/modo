@@ -1,122 +1,139 @@
 # Modo
 
-Cambia tu Mac entre **modos** (trabajo, juegos, estudio…): cierra lo que sobra, abre lo que toca y deja la memoria libre. Vive en la barra de menú, con monitor del sistema, temperaturas, control del ventilador, limpieza de disco y un asistente de IA opcional que te ayuda a crear modos.
+**English** · [Español](README.es.md)
 
-Gratis y de código abierto. Si te sirve y quieres darme un café, abajo está el enlace ☕
+Switch your Mac between **modes** (work, games, study…): close what you don't need, open what you do, and free up memory. It lives in the menu bar, with a system monitor, temperatures, fan control, disk cleaning and an optional AI assistant that helps you create modes.
 
-## Qué hace
+Free and open source. If it's useful and you'd like to buy me a coffee, the link is at the bottom ☕
 
-- **Modos:** cada modo es una lista de apps que se cierran, apps que se abren, servicios que se encienden o apagan, y si el Mac se queda despierto. Antes de aplicar uno, Modo te muestra qué va a cerrar y solo actúa si confirmas.
-- **Detener y reabrir:** un botón devuelve el Mac a como estaba y reabre las apps que se cerraron.
-- **Widgets en la barra de menú:** CPU, RAM, GPU, disco, temperaturas y consumo, cada uno con su panel. Se activan, ordenan o quitan a gusto.
-- **Ventilador:** perfil *Automático* o *Freeze* (mantiene el chip lo más frío posible, o solo cuando hay carga alta).
-- **Limpiar disco:** cachés, papelera y residuos de apps borradas; lo que no es caché solo se informa. El panel de Disco muestra en qué se va el espacio con las mismas categorías que Ajustes → Almacenamiento (aproximadas: macOS usa su propio índice y Modo suma carpetas).
-- **Cerrar procesos pesados:** en los paneles de CPU y RAM, al tocar un proceso aparecen **Cerrar** y **Forzar**. Cierra la app dueña, no un trozo; no deja cerrar procesos de macOS, de otros usuarios, Finder, Modo ni Claude.
-- **Asistente de IA (opcional):** describes un modo y te prepara un borrador, o edita y sugiere mejoras de uno que ya tienes. Mira más abajo.
-- **Panel de control:** dashboard con el detalle del Mac, modos, apariencia y permisos.
+![Dashboard](docs/screenshots/dashboard.png)
 
-## Instalar
+> **Heads up: the app's interface is in Spanish for now.** It works the same in any language, but every label and message is in Spanish. Pull requests for a translation are welcome.
 
-1. Descarga `Modo-x.y.dmg` desde [Releases](../../releases).
-2. Abre el `.dmg` y arrastra **Modo** a **Aplicaciones**.
-3. Ábrelo: aparece un rayo en la barra de menú. La primera vez te guía por los permisos.
+## What it does
 
-Requiere **macOS 15 o superior** y un Mac con **Apple Silicon**.
+- **Modes:** a mode is a list of apps to keep, apps and web pages to open, optional commands to run when you enter or leave, and whether the Mac stays awake or mutes its sound. Before applying one, Modo shows what it is about to close and only acts if you confirm.
+- **Stop and reopen:** one button puts the Mac back the way it was and reopens the apps that were closed.
+- **Menu bar widgets:** CPU, RAM, GPU, disk, temperatures and power draw, each with its own panel. Turn them on, reorder them or remove them. You can change the layout, spacing, numbers' color (one for all, or one per widget), font and size.
+- **Fan:** *Automatic* or *Freeze* profile (keeps the chip as cool as possible, or only under high load).
+- **Disk cleaning:** caches, Trash and leftovers of deleted apps; anything that isn't a cache is only reported. The Disk panel shows where the space goes, using the same categories as Settings → Storage (approximate: macOS uses its own index and Modo adds up folders).
+- **Quit heavy processes:** in the RAM panel, tap a process to get **Quit** and **Force**. It closes the app that owns the process, not a fragment; it won't let you close macOS processes, other users' processes, Finder, Modo or Claude. The CPU list is read-only.
+- **AI assistant (optional):** describe a mode and it prepares a draft, or edit and get suggestions for one you already have. See below.
+- **Control panel:** dashboard with the details of your Mac, modes, appearance and permissions. ⌘1…⌘7 switch sections and ⌘N creates a mode.
 
-> **Estado:** hecho y probado por una sola persona, en un Mac mini M-series. Las temperaturas y el ventilador usan interfaces internas de macOS que Apple no documenta: en otros equipos o tras una actualización de macOS algunas lecturas pueden no aparecer o dejar de funcionar. Úsalo con ese criterio y abre un *issue* si algo falla.
-
-## Permisos (todos opcionales según lo que uses)
-
-| Permiso | Para qué |
+| | |
 |---|---|
-| Automatización | Cerrar y abrir apps al cambiar de modo |
-| Acceso total al disco | Vaciar la Papelera y limpiar residuos de apps borradas |
-| Control del ventilador | Cambiar la velocidad del ventilador (pide la contraseña **una sola vez**) |
+| ![Widgets](docs/screenshots/widgets.png) | ![Appearance](docs/screenshots/appearance.png) |
+| ![Modes](docs/screenshots/modes.png) | ![Assistant](docs/screenshots/assistant.png) |
 
-### Qué instala el control del ventilador (y cómo quitarlo)
+The menu bar with different styles (color, font and size):
 
-Para cambiar la velocidad del ventilador hace falta ser administrador. Si pulsas **Activar** en Permisos (te pide la contraseña **una sola vez**), Modo instala:
+![Menu bar styles](docs/screenshots/menubar-styles.png)
 
-- `/usr/local/libexec/modo-fan`: una copia de su propio programa, propiedad de root, para que nadie sin permisos pueda cambiar lo que se ejecuta como administrador.
-- `/etc/sudoers.d/modo-fan`: una regla que deja a **tu usuario** ejecutar **solo esa orden** sin contraseña. El archivo se valida con `visudo` antes de instalarse.
+## Install
 
-Esa orden solo sabe hacer dos cosas: volver a *Automático* o fijar una velocidad **dentro del rango que declara el propio ventilador** (si le pides otra, la rechaza). Si no lo activas, Modo te pide la contraseña cada vez que cambias la velocidad. Se quita con el botón **Desactivar** del panel de Permisos, que borra los dos archivos. Puedes leer el código en `Sources/Modo/Fans.swift`.
+1. Download `Modo-x.y.dmg` from [Releases](../../releases).
+2. Open the `.dmg` and drag **Modo** to **Applications**.
+3. Open it: a bolt appears in the menu bar. The first time, it walks you through the permissions.
 
-Leer CPU, RAM, GPU, disco y temperaturas no necesita ningún permiso.
+Requires **macOS 15 or later** and an **Apple Silicon** Mac.
 
-## Asistente de IA (opcional)
+> **Status:** made and tested by one person, on an M-series Mac mini. Temperatures and the fan use internal macOS interfaces that Apple doesn't document: on other machines, or after a macOS update, some readings may not show up or stop working. Use it with that in mind, and open an *issue* if something fails.
 
-En el panel de control → **Asistente** describes lo que quieres («un modo para grabar vídeo») y Modo prepara un **borrador** que tú revisas en el editor. También puedes elegir un modo existente y pedir un cambio o **Sugerir mejoras**, o pulsar **Ideas** para que proponga modos nuevos según tus apps instaladas. **Nada se guarda ni se aplica hasta que pulses Guardar.**
+## Permissions (all optional, depending on what you use)
 
-Elige con qué piensa:
-
-| Opción | Cómo se conecta |
+| Permission | What for |
 |---|---|
-| Claude (suscripción) | Usa el comando `claude` de Claude Code, que ya tiene tu sesión. Se llama **sin herramientas**: solo devuelve texto. |
-| ChatGPT (suscripción) | Usa el comando `codex` (Codex CLI) en modo de solo lectura. |
-| Claude (API) / GPT (API) | Con tu clave de API, guardada en el **Llavero de macOS** (nunca en un archivo). Se paga por uso. |
-| Modelo local | Usa tu Ollama en `127.0.0.1`. No sale nada de tu Mac. |
+| Automation | Closing and opening apps when you switch modes |
+| Full Disk Access | Emptying the Trash and cleaning leftovers of deleted apps |
+| Fan control | Changing the fan speed (asks for your password **once**) |
 
-**Qué se envía:** tu petición, los nombres de las apps instaladas, los nombres de los servicios de launchd que ve Modo y los nombres de tus modos. Nada más: ni archivos, ni contenido de tus apps, ni tu usuario. Con la opción local no sale nada del Mac.
+### What fan control installs (and how to remove it)
 
-**Qué no puede hacer:** el asistente solo propone. Se descartan las apps o servicios que no existan, y **no puede escribir los comandos de Terminal** de «Al entrar / Al salir»: esos solo los escribes tú. Es un modelo de lenguaje y puede equivocarse o ser demasiado atrevido: lee siempre el borrador (y su nota) antes de guardar.
+Changing the fan speed requires administrator rights. If you press **Activate** in Permissions (it asks for your password **once**), Modo installs:
 
-> Probado con Claude por suscripción. Codex, las APIs de Claude y OpenAI y Ollama están implementados pero tienen poco uso real; si alguno falla, el error se muestra en pantalla y puedes abrir un *issue*.
+- `/usr/local/libexec/modo-fan`: a copy of its own program, owned by root, so nobody without permission can change what runs as administrator.
+- `/etc/sudoers.d/modo-fan`: a rule that lets **your user** run **only that command** without a password. The file is validated with `visudo` before it is installed.
 
-## Privacidad
+That command can only do two things: go back to *Automatic*, or set a speed **within the range the fan itself reports** (if you ask for another, it refuses). If you don't activate it, Modo asks for your password every time you change the speed. It is removed with the **Deactivate** button in the Permissions panel, which deletes both files. You can read the code in `Sources/Modo/Fans.swift`.
 
-- **Sin telemetría, sin cuentas, sin actualizaciones automáticas.** Lo único que Modo envía a internet es lo que usa el asistente si lo activas (arriba) y solo al pulsar sus botones.
-- Todo lo demás (monitor, modos, limpieza, disco) ocurre en tu Mac.
-- Sus datos viven en `~/Library/Application Support/Modo`.
+Reading CPU, RAM, GPU, disk and temperatures needs no permission.
 
-## Tus modos
+## AI assistant (optional)
 
-Crea y edita modos desde la app (panel de control → Modos). Se guardan en:
+In the control panel → **Assistant** you describe what you want («a mode to record video») and Modo prepares a **draft** that you review in the editor. You can also pick an existing mode and ask for a change or **Suggest improvements**, or press **Ideas** to have it propose new modes based on your installed apps. **Nothing is saved or applied until you press Save.**
+
+Choose what it thinks with:
+
+| Option | How it connects |
+|---|---|
+| Claude (subscription) | Uses the `claude` command from Claude Code, which already has your session. It is called **without tools**: it only returns text. |
+| ChatGPT (subscription) | Uses the `codex` command (Codex CLI) in read-only mode. |
+| Claude (API) / GPT (API) | With your API key, stored in the **macOS Keychain** (never in a file). Pay per use. |
+| Local model | Uses your Ollama at `127.0.0.1`. Nothing leaves your Mac. |
+
+**What is sent:** your request, the names of installed apps and the names of your modes. Nothing else: no files, no content of your apps, no username. With the local option nothing leaves the Mac.
+
+**What it can't do:** the assistant only proposes. Apps that don't exist are discarded, and it **can't write the Terminal commands** of «On enter / On leave»: only you write those. It is a language model and can be wrong or too bold: always read the draft (and its note) before saving.
+
+> Tested with Claude via subscription. Codex, the Claude and OpenAI APIs and Ollama are implemented but barely used in practice; if one fails, the error is shown on screen and you can open an *issue*.
+
+## Privacy
+
+- **No telemetry, no accounts, no automatic updates.** The only thing Modo sends to the internet is what the assistant uses, if you turn it on (above), and only when you press its buttons.
+- Everything else (monitor, modes, cleaning, disk) happens on your Mac.
+- Its data lives in `~/Library/Application Support/Modo`.
+
+## Your modes
+
+Create and edit modes from the app (control panel → Modes). They are saved in:
 
 ```
 ~/Library/Application Support/Modo/profiles/custom/
 ```
 
-Las apps que **nunca** se cierran (además de Finder, Claude y Modo) van en `~/Library/Application Support/Modo/keep.txt`, una por línea.
+Apps that are **never** closed (besides Finder, Claude and Modo) go in `~/Library/Application Support/Modo/keep.txt`, one per line.
 
-Un modo también se puede escribir a mano:
+The editor has an **Advanced** section with two fields, *On enter* and *On leave*, to run your own Terminal commands. Separate several commands with `;` (not commas), for example `xcrun simctl shutdown all; ollama stop llama3.2`.
+
+A mode can also be written by hand:
 
 ```zsh
-DESC="Estudio: solo lo necesario"
+DESC="Study: only what's needed"
 OPEN=("Notes" "Safari")
-KEEP=("Spotify")          # apps que este modo no cierra
-SERVICES_OFF=()           # servicios de launchd que se apagan
+KEEP=("Spotify")          # apps this mode doesn't close
+SERVICES_OFF=()           # launchd services to switch off
 KEEP_AWAKE=1
 ```
 
-Desde la terminal: `Modo.app/Contents/Resources/engine/modo list`, `modo <modo> --dry-run`, `modo stop`.
+From the terminal: `Modo.app/Contents/Resources/engine/modo list`, `modo <mode> --dry-run`, `modo stop`.
 
-> ⚠️ Cerrar apps puede perder trabajo sin guardar. Modo pide cerrar con normalidad y solo fuerza el cierre si lo pides (`--hard`). Revisa siempre la lista que te muestra antes de confirmar.
+> ⚠️ Closing apps can lose unsaved work. Modo asks apps to quit normally and only forces them if you ask (`--hard`). Always check the list it shows before confirming.
 
-## Desinstalar
+## Uninstall
 
-1. En Modo: Permisos → **Desactivar** (quita el ayudante del ventilador) y General → desactiva el arranque automático.
-2. Arrastra `Modo.app` a la papelera.
-3. Opcional: borra `~/Library/Application Support/Modo`.
+1. In Modo: Permissions → **Deactivate** (removes the fan helper) and General → turn off start at login.
+2. Drag `Modo.app` to the Trash.
+3. Optional: delete `~/Library/Application Support/Modo`.
 
-## Compilar desde el código
+## Build from source
 
 ```bash
 ./build-app.sh     # Modo.app
 ./make-dmg.sh      # Modo-x.y.dmg
 ```
 
-Necesitas Xcode (o las Command Line Tools) con Swift 6. Para publicar un `.dmg` que cualquiera abra sin avisos hace falta un certificado *Developer ID Application* y notarizar; los pasos están al principio de `make-dmg.sh`.
+You need Xcode (or the Command Line Tools) with Swift 6. To publish a `.dmg` that anyone can open without warnings you need a *Developer ID Application* certificate and notarization; the steps are at the top of `make-dmg.sh`.
 
-## Avisos
+## Disclaimers
 
-- Modo **no está afiliado** a Apple, Anthropic ni OpenAI. Los nombres se usan solo para describir con qué puede conectarse.
-- El software se ofrece **tal cual**, sin garantía (ver [LICENSE](LICENSE)). Cerrar apps, forzar procesos y mover el ventilador son acciones reales sobre tu Mac.
+- Modo is **not affiliated** with Apple, Anthropic or OpenAI. The names are used only to describe what it can connect to.
+- The software is provided **as is**, without warranty (see [LICENSE](LICENSE)). Closing apps, forcing processes and moving the fan are real actions on your Mac.
 
-## Apoyar el proyecto
+## Support the project
 
-Modo es gratis. Si te ahorra tiempo y quieres invitarme un café: **[ko-fi.com/andersonlucero](https://ko-fi.com/andersonlucero)**
+Modo is free. If it saves you time and you'd like to buy me a coffee: **[ko-fi.com/andersonlucero](https://ko-fi.com/andersonlucero)**
 
-## Licencia
+## License
 
 [MIT](LICENSE)
