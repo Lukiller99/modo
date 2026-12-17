@@ -115,7 +115,7 @@ Necesitas Xcode (o las Command Line Tools) con Swift 6. Para publicar un `.dmg` 
 
 ## Apoyar el proyecto
 
-Modo es gratis. Si te ahorra tiempo y quieres invitarme un café: **[AÑADE AQUÍ TU ENLACE]**
+Modo es gratis. Si te ahorra tiempo y quieres invitarme un café: **[ko-fi.com/andersonlucero](https://ko-fi.com/andersonlucero)**
 
 ## Licencia
 
