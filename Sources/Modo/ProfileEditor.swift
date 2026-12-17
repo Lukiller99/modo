@@ -31,22 +31,33 @@ struct ProfileEditor: View {
                     Text("Se ejecutan con tu usuario. Úsalos solo si sabes lo que hacen. Por ejemplo, «xcrun simctl shutdown all» apaga los simuladores de iOS, «ollama stop llama3.2» libera un modelo y «launchctl stop ETIQUETA» para un servicio.")
                         .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }.card()
-                // Opciones de versiones anteriores: solo se ven si este modo ya las usa (ahora se hace con un comando)
+                // Opciones de versiones anteriores: ya no se editan aquí (se usan comandos). Si el modo las tiene, siguen funcionando y se puede quitarlas.
                 if usesLegacyOptions {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("Este modo usa opciones antiguas. Puedes quitarlas y usar un comando en su lugar.").font(.caption).foregroundStyle(.secondary)
-                        if !d.wrappedValue.servicesOn.isEmpty || !d.wrappedValue.servicesOff.isEmpty {
-                            serviceField("Servicios que se encienden", "p. ej. un servicio de launchd", d.servicesOn)
-                            serviceField("Servicios que se apagan (vuelven al salir)", "p. ej. un servicio de launchd", d.servicesOff)
-                        }
-                        toggle("Apagar los simuladores de iOS", d.shutdownSims)
-                        toggle("Descargar los modelos de Ollama (libera memoria)", d.freeOllama).disabled(d.wrappedValue.ollama)
-                        toggle("Dejar Ollama (IA local) afinado con un modelo", d.ollama)
-                        if d.wrappedValue.ollama { field("Modelo de Ollama", "llama3.2", d.ollamaModel) }
-                    }.card()
+                    HStack(alignment: .center, spacing: 10) {
+                        Text("Este modo conserva opciones antiguas (\(legacySummary)) que siguen funcionando. Ya no se editan aquí.")
+                            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 8)
+                        Button("Quitarlas") { clearLegacyOptions() }.buttonStyle(SoftButtonStyle(tint: Theme.bad))
+                    }
                 }
             }
         }
+    }
+
+    private var legacySummary: String {
+        let x = d.wrappedValue
+        var parts: [String] = []
+        let services = ModoStore.items(x.servicesOn).count + ModoStore.items(x.servicesOff).count
+        if services > 0 { parts.append(services == 1 ? "1 servicio" : "\(services) servicios") }
+        if x.shutdownSims { parts.append("apagar simuladores de iOS") }
+        if x.ollama || x.freeOllama { parts.append("Ollama") }
+        return parts.joined(separator: ", ")
+    }
+
+    private func clearLegacyOptions() {
+        var x = d.wrappedValue
+        x.servicesOn = ""; x.servicesOff = ""; x.shutdownSims = false; x.freeOllama = false; x.ollama = false
+        d.wrappedValue = x
     }
 
     private var usesLegacyOptions: Bool {
@@ -144,25 +155,6 @@ struct ProfileEditor: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title).font(.caption).foregroundStyle(.secondary)
             input(prompt, text)
-        }
-    }
-
-    /// Servicios de launchd (etiquetas separadas por comas), con un menú para elegirlos de los detectados
-    private func serviceField(_ title: String, _ prompt: String, _ text: Binding<String>) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
-            HStack(spacing: 6) {
-                input(prompt, text)
-                Menu {
-                    ForEach(store.services, id: \.label) { svc in
-                        Button("\(svc.running ? "● " : "○ ")\(svc.label)") {
-                            let current = ModoStore.items(text.wrappedValue)
-                            if !current.contains(svc.label) { text.wrappedValue = (current + [svc.label]).joined(separator: ", ") }
-                        }
-                    }
-                } label: { Label("Elegir", systemImage: "plus") }
-                    .menuStyle(.button).buttonStyle(SoftButtonStyle()).fixedSize()
-            }
         }
     }
 
