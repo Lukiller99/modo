@@ -32,16 +32,26 @@ struct ProfileEditor: View {
                 VStack(alignment: .leading, spacing: 10) {
                     field("Al entrar, ejecutar", "Comando de Terminal (opcional)", d.runOnStart)
                     field("Al salir, ejecutar", "Comando de Terminal (opcional)", d.runOnLeave)
-                    Text("Se ejecutan con tu usuario. Úsalos solo si sabes lo que hacen.").font(.caption).foregroundStyle(.secondary)
+                    Text("Se ejecutan con tu usuario. Úsalos solo si sabes lo que hacen. Por ejemplo, «xcrun simctl shutdown all» apaga los simuladores de iOS y «ollama stop llama3.2» libera un modelo.")
+                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }.card()
-                VStack(alignment: .leading, spacing: 10) {
-                    toggle("Apagar los simuladores de iOS", d.shutdownSims)
-                    toggle("Descargar los modelos de Ollama (libera memoria)", d.freeOllama).disabled(d.wrappedValue.ollama)
-                    toggle("Dejar Ollama (IA local) afinado con un modelo", d.ollama)
-                    if d.wrappedValue.ollama { field("Modelo de Ollama", "llama3.2", d.ollamaModel) }
-                }.card()
+                // Opciones de versiones anteriores: solo se ven si este modo ya las usa (ahora se hace con un comando)
+                if usesLegacyOptions {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Este modo usa opciones antiguas. Puedes quitarlas y usar un comando en su lugar.").font(.caption).foregroundStyle(.secondary)
+                        toggle("Apagar los simuladores de iOS", d.shutdownSims)
+                        toggle("Descargar los modelos de Ollama (libera memoria)", d.freeOllama).disabled(d.wrappedValue.ollama)
+                        toggle("Dejar Ollama (IA local) afinado con un modelo", d.ollama)
+                        if d.wrappedValue.ollama { field("Modelo de Ollama", "llama3.2", d.ollamaModel) }
+                    }.card()
+                }
             }
         }
+    }
+
+    private var usesLegacyOptions: Bool {
+        let x = d.wrappedValue
+        return x.shutdownSims || x.ollama || x.freeOllama
     }
 
     private var d: Binding<ModoStore.Draft> { Binding(get: { store.draft ?? ModoStore.Draft() }, set: { store.draft = $0 }) }
