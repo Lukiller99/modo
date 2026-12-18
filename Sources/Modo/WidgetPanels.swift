@@ -559,14 +559,34 @@ private struct FanSpeedBar: View {
     }
 }
 
+/// Lleva la cuenta del giro de la hélice. Suma lo que gira en cada fotograma (calcular el ángulo desde la hora daba un salto
+/// cada vez que cambiaban las RPM, o sea cada segundo) y acelera o frena poco a poco. Vive fuera de la vista para que el giro
+/// no se reinicie cuando la pantalla se vuelve a dibujar.
+@MainActor
+private final class FanSpin {
+    static let shared = FanSpin()
+    private var turns = 0.0              // vueltas acumuladas (solo importa la parte decimal)
+    private var speed = 0.15             // vueltas por segundo ahora mismo
+    private var last: Date?
+
+    func angle(at date: Date, target: Double) -> Double {
+        if let last, date > last {
+            let dt = min(date.timeIntervalSince(last), 0.1)             // si estuvo oculta un rato, no se da un salto
+            speed += (target - speed) * min(1, dt * 2.5)                // el cambio de velocidad es gradual
+            turns = (turns + speed * dt).truncatingRemainder(dividingBy: 1)
+        }
+        if last.map({ date > $0 }) ?? true { last = date }
+        return turns * 360
+    }
+}
+
 /// Hélice que gira más rápido cuanto más rápido va el ventilador (a escala: a 1 000 RPM reales no se vería nada)
 struct SpinningFan: View {
     let rpm: Double
     let tint: Color
     var body: some View {
         TimelineView(.animation) { context in
-            let turnsPerSecond = max(0.15, rpm / 1500)
-            let angle = (context.date.timeIntervalSinceReferenceDate * turnsPerSecond).truncatingRemainder(dividingBy: 1) * 360
+            let angle = FanSpin.shared.angle(at: context.date, target: max(0.15, rpm / 1500))
             Image(systemName: "fan.fill").font(.system(size: 20)).foregroundStyle(tint).rotationEffect(.degrees(angle))
         }
         .frame(width: 40, height: 40)
