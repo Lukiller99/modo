@@ -1,4 +1,5 @@
 import AppKit
+import ModoKit
 import Observation
 import SwiftUI
 
@@ -516,7 +517,7 @@ private struct DiskPanel: View {
 
 // MARK: - Ventilador
 
-/// Medidor de velocidad del ventilador: segmentos planos de 0 al máximo, con el mínimo marcado y, si lo hay, el objetivo de Freeze
+/// Medidor de velocidad del ventilador: segmentos planos de 0 al máximo, con el mínimo marcado y, si lo hay, el objetivo de la curva
 private struct FanSpeedBar: View {
     let fan: FanInfo
     var target: Int?
@@ -573,14 +574,103 @@ struct SpinningFan: View {
     }
 }
 
+/// Gráfica de la curva: temperatura en horizontal, velocidad en vertical. Los cinco puntos se arrastran con el ratón.
+private struct FanCurveEditor: View {
+    let fan: FanInfo
+    let temp: Double
+    let profiles: FanProfiles
+    @Binding var selected: Int?
+
+    @State private var dragging: Int?
+    private let leftInset: CGFloat = 42, rightInset: CGFloat = 8, topInset: CGFloat = 8, bottomInset: CGFloat = 20
+
+    var body: some View {
+        let curve = profiles.curve
+        GeometryReader { g in
+            let plot = CGRect(x: leftInset, y: topInset, width: g.size.width - leftInset - rightInset, height: g.size.height - topInset - bottomInset)
+            let x: (Double) -> CGFloat = { plot.minX + CGFloat(($0 - FanCurve.minTemp) / (FanCurve.maxTemp - FanCurve.minTemp)) * plot.width }
+            let y: (Double) -> CGFloat = { plot.maxY - CGFloat($0) * plot.height }
+            ZStack(alignment: .topLeading) {
+                // Fondo: líneas de velocidad (mínimo, mitad, máximo) y zona de seguridad
+                Rectangle().fill(Theme.bad.opacity(0.10))
+                    .frame(width: plot.maxX - x(FanProfiles.safetyTemp), height: plot.height)
+                    .position(x: (x(FanProfiles.safetyTemp) + plot.maxX) / 2, y: plot.midY)
+                ForEach([0.0, 0.5, 1.0], id: \.self) { l in
+                    Path { p in p.move(to: CGPoint(x: plot.minX, y: y(l))); p.addLine(to: CGPoint(x: plot.maxX, y: y(l))) }
+                        .stroke(Color.primary.opacity(0.10), style: StrokeStyle(lineWidth: 1, dash: l == 0.5 ? [3, 3] : []))
+                }
+                ForEach(Array(stride(from: 40.0, through: 90.0, by: 10.0)), id: \.self) { t in
+                    Text("\(Int(t))°").font(.caption2).foregroundStyle(.secondary).fixedSize().position(x: x(t), y: plot.maxY + 11)
+                }
+                Text(verbatim: "\(Int(fan.maxRPM))").font(.caption2).foregroundStyle(.secondary).fixedSize().position(x: leftInset / 2 - 2, y: y(1))
+                Text(verbatim: "\(Int(fan.minRPM))").font(.caption2).foregroundStyle(.secondary).fixedSize().position(x: leftInset / 2 - 2, y: y(0))
+
+                // Área y línea de la curva (plana a los lados)
+                let line = Path { p in
+                    p.move(to: CGPoint(x: plot.minX, y: y(curve.points[0].level)))
+                    for pt in curve.points { p.addLine(to: CGPoint(x: x(pt.temp), y: y(pt.level))) }
+                    p.addLine(to: CGPoint(x: plot.maxX, y: y(curve.points[curve.points.count - 1].level)))
+                }
+                Path { p in
+                    p.addPath(line)
+                    p.addLine(to: CGPoint(x: plot.maxX, y: plot.maxY)); p.addLine(to: CGPoint(x: plot.minX, y: plot.maxY)); p.closeSubpath()
+                }
+                .fill(LinearGradient(colors: [Theme.cpu.opacity(0.28), Theme.cpu.opacity(0.04)], startPoint: .top, endPoint: .bottom))
+                line.stroke(Theme.cpu, style: StrokeStyle(lineWidth: 2, lineJoin: .round))
+
+                // Dónde está el chip ahora
+                if temp >= FanCurve.minTemp {
+                    let t = min(temp, FanCurve.maxTemp)
+                    Path { p in p.move(to: CGPoint(x: x(t), y: plot.minY)); p.addLine(to: CGPoint(x: x(t), y: plot.maxY)) }
+                        .stroke(Theme.warn.opacity(0.8), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
+                    Circle().fill(Theme.warn).frame(width: 7, height: 7).position(x: x(t), y: y(curve.level(at: t)))
+                }
+
+                // Los cinco puntos
+                ForEach(curve.points.indices, id: \.self) { i in
+                    let on = dragging == i || selected == i
+                    Circle().fill(Color(nsColor: .windowBackgroundColor)).frame(width: on ? 16 : 13, height: on ? 16 : 13)
+                        .overlay(Circle().strokeBorder(Theme.cpu, lineWidth: on ? 3 : 2.5))
+                        .position(x: x(curve.points[i].temp), y: y(curve.points[i].level))
+                }
+            }
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 0)
+                .onChanged { v in
+                    if dragging == nil {
+                        // Se agarra el punto más cercano al lugar donde se empezó a arrastrar
+                        dragging = curve.points.indices.min { a, b in
+                            hypot(x(curve.points[a].temp) - v.startLocation.x, y(curve.points[a].level) - v.startLocation.y) <
+                            hypot(x(curve.points[b].temp) - v.startLocation.x, y(curve.points[b].level) - v.startLocation.y)
+                        }
+                        selected = dragging
+                    }
+                    guard let i = dragging else { return }
+                    let t = FanCurve.minTemp + Double((v.location.x - plot.minX) / plot.width) * (FanCurve.maxTemp - FanCurve.minTemp)
+                    let l = Double((plot.maxY - v.location.y) / plot.height)
+                    // La velocidad se ajusta de 100 en 100 RPM
+                    let span = max(fan.maxRPM - fan.minRPM, 1)
+                    let rpm = ((fan.minRPM + min(max(l, 0), 1) * span) / 100).rounded() * 100
+                    profiles.movePoint(i, temp: t.rounded(), level: (min(max(rpm, fan.minRPM), fan.maxRPM) - fan.minRPM) / span)
+                }
+                .onEnded { _ in dragging = nil })
+        }
+        .frame(height: 158)
+    }
+}
+
 private struct FanCard: View {
     let fan: FanInfo
+    /// Temperatura del punto más caliente del chip (la que usa la curva)
     let chipTemp: Double
     let refresh: @MainActor @Sendable () -> Void
     private let controller = FanController.shared
     private let profiles = FanProfiles.shared
+    @State private var selected: Int?
 
-    private var freezeOn: Bool { profiles.active == .freeze }
+    private var curveOn: Bool { profiles.active == .curva }
+
+    private func rpm(for level: Double) -> Int { Int(((fan.minRPM + level * (fan.maxRPM - fan.minRPM)) / 100).rounded()) * 100 }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -591,54 +681,76 @@ private struct FanCard: View {
                     Text("\(Int(fan.rpm.rounded())) RPM").font(.system(size: 22, weight: .medium, design: .rounded)).monospacedDigit().lineLimit(1).fixedSize()
                 }
                 Spacer(minLength: 8)
-                Chip(text: freezeOn ? L("Freeze") : fan.manual ? L("Manual") : L("Automático"), tint: freezeOn ? Theme.cpu : fan.manual ? Theme.warn : Theme.good)
+                Chip(text: curveOn ? L("Curva") : fan.manual ? L("Manual") : L("Automático"), tint: curveOn ? Theme.cpu : fan.manual ? Theme.warn : Theme.good)
             }
-            FanSpeedBar(fan: fan, target: freezeOn ? profiles.targetRPM : nil)
+            FanSpeedBar(fan: fan, target: curveOn ? profiles.targetRPM : nil)
             Divider()
-            // Solo dos modos
+            // Dos modos: lo decide el Mac, o lo decides tú con una curva
             HStack(spacing: 8) {
-                modeButton(title: L("Automático"), subtitle: L("Lo decide el Mac"), systemImage: "wand.and.stars", tint: Theme.good, active: !freezeOn) {
+                modeButton(title: L("Automático"), subtitle: L("Lo decide el Mac"), systemImage: "wand.and.stars", tint: Theme.good, active: !curveOn) {
                     profiles.deactivate()
                     controller.setAutomatic(fan: fan.index, done: refresh)
                 }
-                modeButton(title: freezeOn ? L("Freeze activo") : L("Freeze"), subtitle: freezeOn ? (profiles.loadOnly && !profiles.engaged ? L("En espera") : "\(profiles.targetRPM ?? Int(fan.rpm)) RPM\(profiles.holding ? L(" · estable") : "")") : L("Más frío, más ruido"),
-                           systemImage: "snowflake", tint: Theme.cpu, active: freezeOn) {
-                    if !freezeOn { profiles.activateFreeze() }
+                modeButton(title: curveOn ? L("Curva activa") : L("Curva"),
+                           subtitle: curveOn ? (!profiles.engaged ? L("En espera") : "\(profiles.targetRPM ?? Int(fan.rpm)) RPM\(profiles.safety ? L(" · seguridad") : "")") : L("Tú decides la velocidad"),
+                           systemImage: "chart.xyaxis.line", tint: Theme.cpu, active: curveOn) {
+                    if !curveOn { profiles.activate() }
                 }
             }
-            if freezeOn {
-                Toggle(isOn: Binding(get: { profiles.loadOnly }, set: { profiles.setLoadOnly($0) })) {
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(L("Solo con carga alta")).font(.callout.weight(.medium))
-                        Text(L("Espera en automático y actúa al pasar de %@°", Int(FanProfiles.triggerTemp))).font(.caption).foregroundStyle(.secondary)
-                    }
-                }
-                .toggleStyle(.switch).controlSize(.small)
-                if profiles.loadOnly {
-                    Label(profiles.engaged ? L("Actuando: chip %@°, bajándolo hacia %@°. Vuelve a automático cuando se enfríe de %@°.", Int(chipTemp.rounded()), Int(FanProfiles.engagedTarget), Int(FanProfiles.releaseTemp))
-                                           : L("En espera: chip %@°. El ventilador sigue en automático hasta que pase de %@°.", Int(chipTemp.rounded()), Int(FanProfiles.triggerTemp)),
-                          systemImage: profiles.engaged ? "snowflake" : "moon.zzz")
-                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                } else {
-                    HStack(spacing: 10) {
-                        Text(L("Objetivo")).font(.caption).foregroundStyle(.secondary)
-                        Slider(value: Binding(get: { profiles.targetTemp }, set: { profiles.setTarget($0) }), in: 35...60, step: 1)
-                        Text("\(Int(profiles.targetTemp))°").font(.callout.weight(.medium)).monospacedDigit().frame(width: 34, alignment: .trailing)
-                    }
-                    Text(L("Chip %@°. Regula el ventilador para mantener esa temperatura: sube rápido si se pasa o se calienta, se adelanta con carga y baja despacio. Si subir ya no enfría más, se queda quieto. Un objetivo más bajo = más ruido.", Int(chipTemp.rounded())))
-                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                }
+            if curveOn {
+                curveSection
             }
             if controller.busy {
                 Label(L("Esperando tu contraseña…"), systemImage: "lock").font(.caption).foregroundStyle(.secondary)
             } else if let message = profiles.notice ?? controller.message {
                 Label(message, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(Theme.warn).fixedSize(horizontal: false, vertical: true)
-            } else if !freezeOn && !controller.passwordless {
-                Text(L("Freeze necesita el acceso sin contraseña: actívalo en Panel de control → Permisos."))
+            } else if !curveOn && !controller.passwordless {
+                Text(L("La curva necesita el acceso sin contraseña: actívalo en Panel de control → Permisos."))
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
         .card(padding: 14)
+    }
+
+    @ViewBuilder private var curveSection: some View {
+        HStack(spacing: 6) {
+            Text(L("Preajustes")).font(.caption).foregroundStyle(.secondary)
+            presetButton(L("Silencioso"), FanCurve.silent)
+            presetButton(L("Equilibrado"), FanCurve.balanced)
+            presetButton(L("Frío"), FanCurve.cold)
+            Spacer(minLength: 0)
+        }
+        FanCurveEditor(fan: fan, temp: chipTemp, profiles: profiles, selected: $selected)
+        // Qué dice el punto elegido, o qué hay ahora mismo
+        Group {
+            if let i = selected, profiles.curve.points.indices.contains(i) {
+                let p = profiles.curve.points[i]
+                Label(L("Punto %@: a %@° → %@ RPM", i + 1, Int(p.temp), rpm(for: p.level)), systemImage: "circle.fill")
+            } else {
+                Label(L("Ahora: chip %@° → la curva pide %@ RPM", Int(chipTemp.rounded()), rpm(for: profiles.safety ? 1 : profiles.curve.level(at: chipTemp))), systemImage: "thermometer.medium")
+            }
+        }
+        .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+        Toggle(isOn: Binding(get: { profiles.autoBelow }, set: { profiles.setAutoBelow($0) })) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(L("Automático por debajo del primer punto")).font(.callout.weight(.medium))
+                Text(L("Mientras el chip esté por debajo de %@°, lo lleva el Mac; la curva actúa al pasarlos.", Int(profiles.curve.points[0].temp)))
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .toggleStyle(.switch).controlSize(.small)
+        Text(L("Arrastra los puntos para elegir cuántas RPM quieres a cada temperatura. Por seguridad, a %@° el ventilador va al máximo pase lo que pase (zona roja).", Int(FanProfiles.safetyTemp)))
+            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func presetButton(_ title: String, _ preset: FanCurve) -> some View {
+        let on = profiles.curve == preset
+        return Button(title) { selected = nil; profiles.applyPreset(preset) }
+            .buttonStyle(.plain)
+            .font(.caption.weight(.medium))
+            .padding(.horizontal, 10).padding(.vertical, 4)
+            .foregroundStyle(on ? Color.white : Theme.cpu)
+            .background(Capsule().fill(on ? Theme.cpu.opacity(0.85) : Theme.cpu.opacity(0.12)))
     }
 
     private func modeButton(title: String, subtitle: String, systemImage: String, tint: Color, active: Bool, action: @escaping () -> Void) -> some View {
@@ -731,7 +843,7 @@ private struct TempPanel: View {
                 if let battery { Tile(icon: "battery.75percent", value: degrees(battery), caption: L("Batería"), tint: Theme.ram) }
             }
             ForEach(stats.fans) { fan in
-                FanCard(fan: fan, chipTemp: stats.reading.cpuTemp ?? 0) { stats.refresh() }
+                FanCard(fan: fan, chipTemp: FanProfiles.hotspot(stats) ?? stats.reading.cpuTemp ?? 0) { stats.refresh() }
             }
         }
     }

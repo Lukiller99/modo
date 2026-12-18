@@ -35,6 +35,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         stats.onSettingsChange = { [weak self] in self?.rebuildItems() }
         settings.onChange = { [weak self] in self?.rebuildItems() }
         stats.refresh()
+        // Si una versión anterior dejó el ventilador fijo en manual y ahora no hay curva activa, que vuelva a automático
+        if FanProfiles.shared.active == .automatico { FanProfiles.restoreAutomaticOnQuit(fans: stats.fans) }
         rebuildItems()
         PermissionsModel.shared.watch(scriptPath: store.scriptPath)
         PermissionsModel.shared.onboardIfNeeded { PanelController.shared.show(.permisos) }

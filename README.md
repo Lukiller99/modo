@@ -15,7 +15,7 @@ Free and open source. If it's useful and you'd like to buy me a coffee, the link
 - **Modes:** a mode is a list of apps to keep, apps and web pages to open, optional commands to run when you enter or leave, and whether the Mac stays awake or mutes its sound. Before applying one, Modo shows what it is about to close and only acts if you confirm.
 - **Stop and reopen:** one button puts the Mac back the way it was and reopens the apps that were closed.
 - **Menu bar widgets:** CPU, RAM, GPU, disk, network speed, temperatures and power draw, each with its own panel. Turn them on, reorder them or remove them. You can change the layout, spacing, numbers' color (one for all, or one per widget), font and size.
-- **Fan:** *Automatic* or *Freeze* profile (keeps the chip as cool as possible, or only under high load).
+- **Fan:** *Automatic*, or your own *Curve*: drag five points on a graph to choose how fast the fan spins at each temperature (with quick presets and a built-in safety at 90°).
 - **Disk cleaning:** caches, Trash and leftovers of deleted apps; anything that isn't a cache is only reported. The Disk panel shows where the space goes, using the same categories as Settings → Storage (approximate: macOS uses its own index and Modo adds up folders).
 - **Quit heavy processes:** in the RAM panel, tap a process to get **Quit** and **Force**. It closes the app that owns the process, not a fragment; it won't let you close macOS processes, other users' processes, Finder, Modo or Claude. The CPU list is read-only.
 - **AI assistant (optional):** describe a mode and it prepares a draft, or edit and get suggestions for one you already have. See below.

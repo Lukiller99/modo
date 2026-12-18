@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import IOKit
+import ModoKit
 import Observation
 
 // MARK: - Acceso al SMC (el chip que maneja ventiladores y sensores)
@@ -286,56 +287,48 @@ final class FanController {
 // MARK: - Perfiles
 
 enum FanProfile: String {
-    case automatico, freeze
+    case automatico, curva
 }
 
-/// Perfil «Freeze» (inteligente): la app lee la temperatura del chip y regula el ventilador para mantenerla cerca de un
-/// objetivo bajo, aunque haga más ruido. No sigue una tabla fija, reacciona:
-///  · sube rápido cuanto más se pasa del objetivo y, además, si la temperatura está subiendo (se adelanta);
-///  · con carga alta de CPU o GPU sube el mínimo antes de que el chip se caliente;
-///  · baja despacio, solo cuando lleva un rato claramente por debajo del objetivo;
-///  · nunca baja de un mínimo por encima del modo automático.
+/// Perfil «Curva»: el usuario dibuja qué velocidad quiere a cada temperatura (cinco puntos que se arrastran) y la app
+/// la sigue leyendo el punto más caliente del chip.
+///  · sube de inmediato cuando la curva pide más y baja poco a poco, para que el ventilador no vaya y venga;
+///  · opcionalmente, por debajo del primer punto lo dirige el Mac (ventilador en automático) y la curva solo actúa al pasarlo;
+///  · seguridad fija: a `safetyTemp` el ventilador va al máximo, diga lo que diga la curva.
 /// Hace falta el acceso sin contraseña (si no, cada ajuste pediría la contraseña).
 @MainActor
 @Observable
 final class FanProfiles {
     static let shared = FanProfiles()
     private(set) var active: FanProfile
+    private(set) var curve: FanCurve
+    /// «Automático por debajo del primer punto»: la curva solo actúa al pasar de esa temperatura
+    private(set) var autoBelow: Bool
     private(set) var targetRPM: Int?
-    private(set) var targetTemp: Double
     private(set) var notice: String?
-    /// true cuando subir más el ventilador ya no baja la temperatura y el perfil se queda donde está
-    private(set) var holding = false
-    /// «Solo con carga alta»: Freeze espera con el ventilador en automático y solo actúa al pasar de `triggerTemp`
-    private(set) var loadOnly: Bool
-    /// En modo «solo con carga alta»: true mientras está actuando
+    /// true mientras la curva está mandando; false = en espera (con `autoBelow`, mientras el chip está por debajo del primer punto)
     private(set) var engaged = false
+    /// true cuando la seguridad fuerza el máximo
+    private(set) var safety = false
     private var calmSince: Date?
-    private var level = 0.4                 // 0…1 dentro del rango del ventilador
+    private var level = 0.0                 // 0…1 dentro del rango del ventilador; sube de golpe y baja despacio
     private var smoothed: Double?
-    private var lastTemp: Double?
     private var lastStep = Date.distantPast
-    private var history: [(level: Double, temp: Double)] = []
-    private var ceiling: Double?
-    private var ceilingUntil = Date.distantPast
     private let key = "fan.profile"
-    private let tempKey = "fan.target"
-    private let loadKey = "fan.loadOnly"
+    private let curveKey = "fan.curve"
+    private let belowKey = "fan.curve.autoBelow"
 
-    /// A partir de qué temperatura actúa el modo «solo con carga alta»
-    static let triggerTemp = 60.0
-    /// Con carga alta intenta dejarlo un poco por debajo del umbral, y suelta el control al bajar de aquí (con margen para no ir y venir)
-    static let engagedTarget = 55.0
-    static let releaseTemp = 52.0
-
+    /// Por seguridad, a esta temperatura el ventilador va al máximo
+    static let safetyTemp = 90.0
     static let stepSeconds = 4.0            // cada cuánto decide
-    static let floorLevel = 0.30            // mínimo del perfil: ~30 % del rango (≈2 200 RPM en un ventilador de 1 000–4 900)
+    static let coolDownStep = 0.05          // cuánto puede bajar el nivel en cada decisión (de 0 a 1)
+    static let releaseMargin = 3.0          // grados por debajo del primer punto para soltar el control (evita ir y venir)
 
     init() {
-        active = FanProfile(rawValue: UserDefaults.standard.string(forKey: key) ?? "") ?? .automatico
-        let saved = UserDefaults.standard.double(forKey: tempKey)
-        targetTemp = saved == 0 ? 38 : min(max(saved, 35), 60)
-        loadOnly = UserDefaults.standard.object(forKey: loadKey) as? Bool ?? true
+        let defaults = UserDefaults.standard
+        active = FanProfile(rawValue: defaults.string(forKey: key) ?? "") ?? .automatico     // «freeze» (versiones anteriores) pasa a automático
+        curve = FanCurve(encoded: defaults.array(forKey: curveKey) as? [Double]) ?? .balanced
+        autoBelow = defaults.object(forKey: belowKey) as? Bool ?? true
     }
 
     /// Temperatura del punto más caliente del chip
@@ -343,104 +336,101 @@ final class FanProfiles {
         stats.sensors.filter { $0.name.contains("tdie") }.map(\.value).max() ?? stats.reading.cpuTemp
     }
 
-    func setTarget(_ value: Double) {
-        targetTemp = min(max(value.rounded(), 35), 60)
-        UserDefaults.standard.set(targetTemp, forKey: tempKey)
+    // MARK: Edición de la curva
+
+    func movePoint(_ index: Int, temp: Double, level: Double) {
+        curve.move(index, temp: temp, level: level)
+        saveCurve()
     }
 
-    func setLoadOnly(_ value: Bool) {
-        loadOnly = value
-        UserDefaults.standard.set(value, forKey: loadKey)
-        engaged = false; calmSince = nil; history = []; ceiling = nil; holding = false; targetRPM = nil
-        smoothed = nil; lastTemp = nil; lastStep = .distantPast
+    func applyPreset(_ preset: FanCurve) {
+        curve = preset
+        saveCurve()
     }
 
-    func activateFreeze() {
+    func setAutoBelow(_ value: Bool) {
+        autoBelow = value
+        UserDefaults.standard.set(value, forKey: belowKey)
+        resetState()
+        engaged = !value && active == .curva
+    }
+
+    private func saveCurve() { UserDefaults.standard.set(curve.encoded, forKey: curveKey) }
+
+    private func resetState() {
+        engaged = false; safety = false; targetRPM = nil; calmSince = nil
+        level = 0; smoothed = nil; lastStep = .distantPast
+    }
+
+    // MARK: Activar / desactivar
+
+    func activate() {
         guard FanController.isInstalled() else {
-            notice = L("Freeze necesita el acceso sin contraseña: actívalo en Panel de control → Permisos.")
+            notice = L("La curva necesita el acceso sin contraseña: actívalo en Panel de control → Permisos.")
             return
         }
         notice = nil
-        active = .freeze
-        targetRPM = nil; smoothed = nil; lastTemp = nil
-        history = []; ceiling = nil; holding = false; engaged = false; calmSince = nil
-        level = 0.4
-        lastStep = .distantPast
+        active = .curva
+        resetState()
+        engaged = !autoBelow
         UserDefaults.standard.set(active.rawValue, forKey: key)
     }
 
-    /// Cualquier otro botón del ventilador apaga Freeze
+    /// Solo para las capturas de desarrollo: muestra la curva como activa sin guardar nada ni mover el ventilador
+    func previewForSnapshot() {
+        active = .curva; engaged = true; targetRPM = 2800
+    }
+
+    /// Cualquier otro botón del ventilador apaga la curva
     func deactivate() {
         guard active != .automatico else { return }
         active = .automatico
-        targetRPM = nil; holding = false; engaged = false; calmSince = nil
+        resetState()
         UserDefaults.standard.set(active.rawValue, forKey: key)
     }
 
-    /// Se llama cada segundo desde la app; decide cada `stepSeconds`
+    // MARK: Decisión (cada segundo desde la app; decide cada `stepSeconds`)
+
     func tick(stats: StatsStore) {
-        guard active == .freeze else { return }
-        guard FanController.isInstalled() else { notice = L("Se quitó el acceso sin contraseña: Freeze se detuvo."); deactivate(); return }
+        guard active == .curva else { return }
+        guard FanController.isInstalled() else { notice = L("Se quitó el acceso sin contraseña: la curva se detuvo."); deactivate(); return }
         let controller = FanController.shared
         guard !controller.busy, let fan = stats.fans.first, let raw = Self.hotspot(stats) else { return }
         let now = Date()
         guard now.timeIntervalSince(lastStep) >= Self.stepSeconds else { return }
         lastStep = now
 
-        // «Solo con carga alta»: en espera hasta pasar del umbral; luego actúa; y suelta cuando lleva un rato fresco
-        if loadOnly {
+        // Los sensores saltan: se suaviza (pero la seguridad mira la lectura cruda)
+        let temp = smoothed.map { $0 * 0.5 + raw * 0.5 } ?? raw
+        smoothed = temp
+
+        // En espera hasta pasar del primer punto; luego manda la curva; y se suelta cuando lleva un rato por debajo
+        if autoBelow {
+            let start = curve.points[0].temp
             if !engaged {
-                guard raw >= Self.triggerTemp else {
+                guard temp >= start || raw >= Self.safetyTemp else {
                     if fan.manual { controller.setAutomatic(fan: fan.index) { stats.refresh() } }   // en espera = ventilador en automático
-                    targetRPM = nil
+                    targetRPM = nil; level = 0
                     return
                 }
                 engaged = true; calmSince = nil
-                level = 0.6; history = []; ceiling = nil; smoothed = nil; lastTemp = nil
-            } else if raw <= Self.releaseTemp {
+            } else if temp < start - Self.releaseMargin && raw < Self.safetyTemp {
                 calmSince = calmSince ?? now
                 if now.timeIntervalSince(calmSince ?? now) >= 30 {
-                    engaged = false; calmSince = nil; targetRPM = nil; holding = false
+                    engaged = false; calmSince = nil; targetRPM = nil; level = 0
                     controller.setAutomatic(fan: fan.index) { stats.refresh() }
                     return
                 }
             } else { calmSince = nil }
         }
 
-        // Temperatura suavizada (los sensores saltan) y su tendencia desde la decisión anterior
-        let temp = smoothed.map { $0 * 0.4 + raw * 0.6 } ?? raw
-        smoothed = temp
-        let trend = lastTemp.map { temp - $0 } ?? 0
-        lastTemp = temp
-
-        let load = max(stats.reading.cpu ?? 0, stats.reading.gpu ?? 0)
-        let floor = Self.floorLevel + 0.35 * load                 // con carga, el mínimo sube antes de calentarse
-        let error = temp - (loadOnly ? Self.engagedTarget : targetTemp)
-        if error > 0 {
-            level += min(0.30, 0.06 * error + 0.12 * max(trend, 0))   // más pasado del objetivo y más rápido sube → más ventilador
-        } else if trend > 0.8 {
-            level += 0.05                                              // aún bajo el objetivo, pero se calienta rápido: adelantarse
-        } else if error < -1.5 && trend <= 0.2 {
-            level -= 0.03                                              // claramente fresco y estable: bajar despacio
-        }
-        level = min(max(level, floor), 1)
-
-        // Rendimientos decrecientes: si en ~20 s el ventilador subió bastante y la temperatura casi no bajó, más ruido no ayuda.
-        // Se queda en ese nivel (y reintenta a los 3 minutos, o antes si hay carga o la temperatura se dispara).
-        history.append((level, temp))
-        if history.count > 6 { history.removeFirst() }
-        if ceiling == nil, history.count == 6, error > 0, load < 0.5, let old = history.first,
-           level - old.level >= 0.15, old.temp - temp < 0.5 {
-            ceiling = level; ceilingUntil = now.addingTimeInterval(180)
-        }
-        if let cap = ceiling {
-            if now > ceilingUntil || load >= 0.5 || error > 8 { ceiling = nil; history = [] }
-            else { level = min(level, cap) }
-        }
-        holding = ceiling != nil
+        safety = raw >= Self.safetyTemp
+        let wanted = safety ? 1 : curve.level(at: temp)
+        level = wanted >= level ? wanted : max(wanted, level - Self.coolDownStep)    // sube de golpe, baja despacio
 
         let span = fan.maxRPM - fan.minRPM
-        let target = Int(((fan.minRPM + level * span) / 100).rounded()) * 100
+        let rounded = Int(((fan.minRPM + level * span) / 100).rounded()) * 100
+        let target = min(max(rounded, Int(fan.minRPM.rounded(.up))), Int(fan.maxRPM))   // siempre dentro del rango del ventilador
         let changed = targetRPM.map { abs($0 - target) >= 200 || (target == Int(fan.maxRPM) && $0 != target) } ?? true
         guard changed || !fan.manual else { return }               // también si el Mac lo devolvió a automático (p. ej. tras suspender)
         targetRPM = target

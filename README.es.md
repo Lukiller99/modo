@@ -15,7 +15,7 @@ Gratis y de código abierto. Si te sirve y quieres darme un café, abajo está e
 - **Modos:** cada modo es una lista de apps que se quedan, apps y páginas que se abren, comandos opcionales al entrar o salir, y si el Mac se queda despierto o silencia el sonido. Antes de aplicar uno, Modo te muestra qué va a cerrar y solo actúa si confirmas.
 - **Detener y reabrir:** un botón devuelve el Mac a como estaba y reabre las apps que se cerraron.
 - **Widgets en la barra de menú:** CPU, RAM, GPU, disco, red, temperaturas y consumo, cada uno con su panel. Se activan, ordenan o quitan a gusto. Puedes cambiar el diseño, el espacio, el color de los números (uno para todos o uno por widget), la tipografía y el tamaño.
-- **Ventilador:** perfil *Automático* o *Freeze* (mantiene el chip lo más frío posible, o solo cuando hay carga alta).
+- **Ventilador:** *Automático*, o tu propia *Curva*: arrastra cinco puntos en una gráfica para elegir a qué velocidad gira el ventilador a cada temperatura (con ajustes rápidos y una seguridad fija a 90°).
 - **Limpiar disco:** cachés, papelera y residuos de apps borradas; lo que no es caché solo se informa. El panel de Disco muestra en qué se va el espacio con las mismas categorías que Ajustes → Almacenamiento (aproximadas: macOS usa su propio índice y Modo suma carpetas).
 - **Cerrar procesos pesados:** en el panel de RAM, al tocar un proceso aparecen **Cerrar** y **Forzar**. Cierra la app dueña, no un trozo; no deja cerrar procesos de macOS, de otros usuarios, Finder, Modo ni Claude. La lista de CPU es solo de lectura.
 - **Asistente de IA (opcional):** describes un modo y te prepara un borrador, o edita y sugiere mejoras de uno que ya tienes. Mira más abajo.

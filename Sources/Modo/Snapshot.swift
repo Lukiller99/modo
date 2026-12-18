@@ -59,6 +59,13 @@ enum Snapshot {
         stats.refresh()
         PermissionsModel.shared.refresh()
         try? await Task.sleep(for: .seconds(1))
+        // MODO_SNAPSHOT_FAN=1 → solo el panel de temperaturas con la curva del ventilador a la vista (no toca el ventilador ni guarda nada)
+        if ProcessInfo.processInfo.environment["MODO_SNAPSHOT_FAN"] != nil {
+            FanProfiles.shared.previewForSnapshot()
+            await shot("fan-curva", WidgetPopoverView(kind: .temp, store: store, stats: stats), wait: 1.5)
+            fflush(stdout); NSApp.terminate(nil)
+            return
+        }
         // Cifras de ejemplo para las imágenes de la barra (la red del Mac está casi en reposo)
         var demo = stats.reading
         demo.netDown = 1_400_000; demo.netUp = 32_000

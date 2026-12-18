@@ -1,7 +1,6 @@
 /* Modo · English. La clave es el texto en español (idioma base de la app). */
 
 " (principal)" = " (main)";
-" · estable" = " · steady";
 "%@ activo" = "%@ active";
 "%@ de %@" = "%@ of %@";
 "%@ de memoria" = "%@ of memory";
@@ -25,7 +24,6 @@
 "Activo: %@" = "Active: %@";
 "Actualización" = "Refresh";
 "Actualizar cada" = "Refresh every";
-"Actuando: chip %@°, bajándolo hacia %@°. Vuelve a automático cuando se enfríe de %@°." = "Working: chip %@°, bringing it down toward %@°. Returns to automatic once it cools below %@°.";
 "Actívala en «Archivos y carpetas»." = "Turn it on in «Files and Folders».";
 "Además hará" = "It will also";
 "Ajustes" = "Settings";
@@ -81,7 +79,6 @@
 "Cerrar" = "Close";
 "Cerrar %@" = "Close %@";
 "ChatGPT (suscripción)" = "ChatGPT (subscription)";
-"Chip %@°. Regula el ventilador para mantener esa temperatura: sube rápido si se pasa o se calienta, se adelanta con carga y baja despacio. Si subir ya no enfría más, se queda quieto. Un objetivo más bajo = más ruido." = "Chip %@°. It regulates the fan to hold that temperature: it ramps up quickly if it overshoots or heats up, anticipates load and comes down slowly. If going higher no longer cools more, it holds still. A lower target = more noise.";
 "Chip (media)" = "Chip (average)";
 "Chip, más caliente · más frío" = "Chip, hottest · coolest";
 "Cierra al instante. Se pierde lo que no esté guardado." = "Closes instantly. Anything unsaved is lost.";
@@ -143,7 +140,6 @@
 "Elige un modelo de Ollama." = "Choose an Ollama model.";
 "Elige un modo para editarlo" = "Choose a mode to edit it";
 "En espera" = "Standby";
-"En espera: chip %@°. El ventilador sigue en automático hasta que pase de %@°." = "Standby: chip %@°. The fan stays on automatic until it goes above %@°.";
 "En vivo" = "Live";
 "Encendido" = "Powered on";
 "Encendido desde hace" = "Powered on for";
@@ -159,7 +155,6 @@
 "Espacio entre widgets" = "Spacing between widgets";
 "Espacio usado" = "Space used";
 "Espacio, lectura y escritura. Aquí está «Limpiar disco»." = "Space, read and write. «Clean disk» is here.";
-"Espera en automático y actúa al pasar de %@°" = "Waits in automatic and kicks in above %@°";
 "Esperando tu contraseña…" = "Waiting for your password…";
 "Este Mac" = "This Mac";
 "Este modo conserva opciones antiguas (%@) que siguen funcionando. Ya no se editan aquí." = "This mode keeps old options (%@) that still work. They're no longer edited here.";
@@ -171,9 +166,6 @@
 "Forzar" = "Force";
 "Forzar el cierre" = "Force quit";
 "Fotos" = "Photos";
-"Freeze" = "Freeze";
-"Freeze activo" = "Freeze on";
-"Freeze necesita el acceso sin contraseña: actívalo en Panel de control → Permisos." = "Freeze needs passwordless access: turn it on in Control panel → Permissions.";
 "GPT (API)" = "GPT (API)";
 "GPT no devolvió texto." = "GPT returned no text.";
 "Game mode: cierra todo lo que sobra para dejar la memoria libre al juego" = "Game mode: closes everything that's not needed to leave the memory free for the game";
@@ -233,7 +225,6 @@
 "Mover a la izquierda" = "Move left";
 "Más amplio se ve menos apretado en la barra." = "Wider spacing looks less cramped in the bar.";
 "Más caliente %@ · más frío %@" = "Hottest %@ · coolest %@";
-"Más frío, más ruido" = "Cooler, louder";
 "Más seguido gasta un poco más de batería." = "More often uses a bit more battery.";
 "Máximo" = "Maximum";
 "Música" = "Music";
@@ -257,7 +248,6 @@
 "Nuevo modo" = "New mode";
 "Núcleos" = "Cores";
 "Número de serie" = "Serial number";
-"Objetivo" = "Target";
 "Ocre" = "Ochre";
 "Ocultar" = "Hide";
 "Ocupa espacio pero no es caché" = "Takes up space but isn't cache";
@@ -330,7 +320,6 @@
 "Se envía tu petición, la lista de apps instaladas, los nombres de tus servicios y de tus modos a %@. Nada más." = "Your request, the list of installed apps, the names of your services and of your modes are sent to %@. Nothing else.";
 "Se puede borrar" = "Can be deleted";
 "Se quedan abiertas" = "Stay open";
-"Se quitó el acceso sin contraseña: Freeze se detuvo." = "Passwordless access was removed: Freeze stopped.";
 "Según la carga" = "By load";
 "Sensores" = "Sensors";
 "Serif" = "Serif";
@@ -345,7 +334,6 @@
 "Sin modo activo" = "No active mode";
 "Sin ventilador" = "No fan";
 "Sistema" = "System";
-"Solo con carga alta" = "Only under high load";
 "Sugerir mejoras" = "Suggest improvements";
 "Swap" = "Swap";
 "Tamaño" = "Size";
@@ -451,3 +439,21 @@
 "Subido en esta sesión" = "Uploaded this session";
 "Pico de bajada" = "Peak download";
 "Pico de subida" = "Peak upload";
+
+/* Curva del ventilador */
+"Curva" = "Curve";
+"Curva activa" = "Curve on";
+"Tú decides la velocidad" = "You set the speed";
+" · seguridad" = " · safety";
+"Preajustes" = "Presets";
+"Silencioso" = "Quiet";
+"Equilibrado" = "Balanced";
+"Frío" = "Cool";
+"Punto %@: a %@° → %@ RPM" = "Point %@: at %@° → %@ RPM";
+"Ahora: chip %@° → la curva pide %@ RPM" = "Now: chip %@° → the curve asks for %@ RPM";
+"Automático por debajo del primer punto" = "Automatic below the first point";
+"Mientras el chip esté por debajo de %@°, lo lleva el Mac; la curva actúa al pasarlos." = "While the chip is below %@°, the Mac runs the fan; the curve takes over above it.";
+"Arrastra los puntos para elegir cuántas RPM quieres a cada temperatura. Por seguridad, a %@° el ventilador va al máximo pase lo que pase (zona roja)." = "Drag the points to choose how many RPM you want at each temperature. For safety, at %@° the fan goes to maximum no matter what (red zone).";
+"La curva necesita el acceso sin contraseña: actívalo en Panel de control → Permisos." = "The curve needs passwordless access: turn it on in Control panel → Permissions.";
+"Se quitó el acceso sin contraseña: la curva se detuvo." = "Passwordless access was removed: the curve stopped.";
+"VENTILADOR" = "FAN";

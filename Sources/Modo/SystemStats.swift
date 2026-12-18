@@ -203,7 +203,7 @@ final class StatsStore {
         if wants(.gpu) { r.gpu = readGPU() }
         if wants(.ram) { r.ram = readMemoryUsage()?.fraction; ram = readRAM() }
         if wants(.disk) { r.ssd = readDisk() }
-        if wants(.temp) || wants(.cpu) || wants(.disk) || FanProfiles.shared.active == .freeze { readTemperatures(&r) }
+        if wants(.temp) || wants(.cpu) || wants(.disk) || FanProfiles.shared.active == .curva { readTemperatures(&r) }
         if wants(.power) { readPower(&r) }
         if wants(.network) { readNetwork(); r.netDown = net.downRate; r.netUp = net.upRate } else { lastNet = [:]; lastNetAt = nil }
         if r != reading { reading = r }
