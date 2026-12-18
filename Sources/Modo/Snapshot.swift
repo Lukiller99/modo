@@ -79,6 +79,10 @@ enum Snapshot {
             for _ in 0..<3 { stats.refresh(); try? await Task.sleep(for: .milliseconds(800)) }
             stats.seedDemoHistory()
             await shot("dashboard-full", PanelView(store: store, stats: stats, state: { let s = PanelState(); s.section = .dashboard; return s }()).frame(width: 1120, height: 1500), wait: 1.5, scale: 1)
+            // The widget panels with the same sample history (to review their charts)
+            for (name, kind) in [("panel-cpu", WidgetKind.cpu), ("panel-ram", .ram), ("panel-gpu", .gpu), ("panel-power", .power), ("panel-net", .network), ("panel-temp", .temp)] {
+                await shot(name, WidgetPopoverView(kind: kind, store: store, stats: stats), wait: 1.2, scale: 1)
+            }
             fflush(stdout); NSApp.terminate(nil)
             return
         }

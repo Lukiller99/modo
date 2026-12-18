@@ -95,30 +95,65 @@ private struct PanelShell<Content: View>: View {
     }
 }
 
-/// History: smooth line with fill. Aligned to the right (the most recent).
-struct Sparkline: View {
+/// History chart (Dashboard cards and widget panels): a smooth curve (no overshoot), a soft fill, a faint guide at half height and a dot on the latest value.
+/// The newest sample is at the right edge; `range` is what the full height stands for (values outside it touch the edge).
+struct HistoryChart: View {
     let series: [(values: [Double], color: Color)]
-    var maxValue: Double = 1
+    var range: ClosedRange<Double> = 0...1
 
     var body: some View {
         Canvas { ctx, size in
-            let step = size.width / CGFloat(StatsStore.historyLength - 1)
+            let pad: CGFloat = 5                                            // room so the line and the dot aren't cut off
+            let step = (size.width - pad) / CGFloat(StatsStore.historyLength - 1)
+            let span = max(range.upperBound - range.lowerBound, 0.0001)
+
+            var guide = Path()
+            guide.move(to: CGPoint(x: 0, y: size.height / 2)); guide.addLine(to: CGPoint(x: size.width, y: size.height / 2))
+            ctx.stroke(guide, with: .color(.primary.opacity(0.08)), style: StrokeStyle(lineWidth: 0.6, dash: [3, 4]))
+
             for s in series where s.values.count > 1 {
+                let n = s.values.count
+                let pts: [CGPoint] = s.values.enumerated().map { i, v in
+                    let f = CGFloat(min(max((v - range.lowerBound) / span, 0), 1))
+                    return CGPoint(x: size.width - pad - CGFloat(n - 1 - i) * step, y: pad + (size.height - pad * 2) * (1 - f))
+                }
                 var line = Path()
-                for (i, v) in s.values.enumerated() {
-                    let x = size.width - CGFloat(s.values.count - 1 - i) * step
-                    let y = size.height * (1 - CGFloat(min(max(v / max(maxValue, 0.0001), 0), 1)))
-                    if i == 0 { line.move(to: CGPoint(x: x, y: y)) } else { line.addLine(to: CGPoint(x: x, y: y)) }
+                line.move(to: pts[0])
+                for k in 0..<(n - 1) {
+                    let p0 = pts[max(k - 1, 0)], p1 = pts[k], p2 = pts[k + 1], p3 = pts[min(k + 2, n - 1)]
+                    let lo = min(p1.y, p2.y), hi = max(p1.y, p2.y)         // keeping the handles between the two heights avoids overshoot
+                    let c1 = CGPoint(x: p1.x + (p2.x - p0.x) / 6, y: min(max(p1.y + (p2.y - p0.y) / 6, lo), hi))
+                    let c2 = CGPoint(x: p2.x - (p3.x - p1.x) / 6, y: min(max(p2.y - (p3.y - p1.y) / 6, lo), hi))
+                    line.addCurve(to: p2, control1: c1, control2: c2)
                 }
                 var area = line
-                area.addLine(to: CGPoint(x: size.width, y: size.height))
-                area.addLine(to: CGPoint(x: size.width - CGFloat(s.values.count - 1) * step, y: size.height))
-                area.closeSubpath()
-                ctx.fill(area, with: .linearGradient(Gradient(colors: [s.color.opacity(0.35), s.color.opacity(0.0)]), startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)))
-                ctx.stroke(line, with: .color(s.color.opacity(0.9)), style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
+                area.addLine(to: CGPoint(x: pts[n - 1].x, y: size.height)); area.addLine(to: CGPoint(x: pts[0].x, y: size.height)); area.closeSubpath()
+                ctx.fill(area, with: .linearGradient(Gradient(colors: [s.color.opacity(0.32), s.color.opacity(0)]), startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)))
+                ctx.stroke(line, with: .color(s.color.opacity(0.95)), style: StrokeStyle(lineWidth: 1.7, lineCap: .round, lineJoin: .round))
+                let last = pts[n - 1]
+                ctx.fill(Path(ellipseIn: CGRect(x: last.x - 3, y: last.y - 3, width: 6, height: 6)), with: .color(s.color))
             }
         }
     }
+}
+
+/// Top of the axis for a rate or power chart: it follows the usual peaks (so one spike doesn't flatten everything else),
+/// is a round number, and never ends below the latest value.
+func chartCeiling(_ values: [Double], floor: Double) -> Double {
+    guard !values.isEmpty else { return floor }
+    let sorted = values.sorted()
+    let p90 = sorted[Int(Double(sorted.count - 1) * 0.9)]
+    let want = max(p90 * 1.3, (values.last ?? 0) * 1.1, floor)
+    let magnitude = pow(10, (log10(want)).rounded(.down))
+    for m in [1.0, 2.0, 2.5, 5.0, 10.0] where m * magnitude >= want { return m * magnitude }
+    return want
+}
+
+/// Axis for temperatures: a few degrees around what happened, at least 12° tall
+func temperatureRange(_ values: [Double]) -> ClosedRange<Double> {
+    guard let lo = values.min(), let hi = values.max() else { return 30...80 }
+    let mid = (lo + hi) / 2, half = max((hi - lo) / 2 + 2, 6)
+    return (mid - half).rounded(.down)...(mid + half).rounded(.up)
 }
 
 /// Main card: small title, big number and status on top; the chart goes below, in its own strip
@@ -130,7 +165,8 @@ private struct HeroCard: View {
     var chip: (String, Color)?
     var note: String?                  // quiet data, on the right, when there is nothing to warn about
     let series: [(values: [Double], color: Color)]
-    var maxValue: Double = 1
+    var range: ClosedRange<Double> = 0...1          // what the chart's height spans
+    var rangeNote: String?                          // small note on the chart, e.g. "max. 46 W"
 
     private var hasChart: Bool { series.contains { $0.values.count > 1 } }
 
@@ -149,7 +185,11 @@ private struct HeroCard: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 14).padding(.top, 14).padding(.bottom, hasChart ? 8 : 14)
             if hasChart {
-                Sparkline(series: series, maxValue: maxValue).frame(height: 54)
+                HistoryChart(series: series, range: range)
+                    .frame(height: 62)
+                    .overlay(alignment: .topTrailing) {
+                        if let rangeNote { Text(rangeNote).font(.system(size: 9)).monospacedDigit().foregroundStyle(.tertiary).padding(.trailing, 12).padding(.top, 1) }
+                    }
             }
         }
         .solidCard(radius: 16, wash: tint.opacity(0.09))
@@ -385,7 +425,9 @@ private struct CPUPanel: View {
     var body: some View {
         let cpu = stats.reading.cpu ?? 0
         PanelShell(title: "CPU", icon: "cpu", tint: Theme.cpu) {
-            HeroCard(title: L("Uso del procesador"), value: percent(cpu), detail: historySpan(), tint: Theme.cpu, chip: loadChip(cpu), note: peakNote(stats.cpuHistory), series: [(stats.cpuHistory, Theme.cpu)])
+            let top = min(chartCeiling(stats.cpuHistory, floor: 0.2), 1)
+            HeroCard(title: L("Uso del procesador"), value: percent(cpu), detail: historySpan(), tint: Theme.cpu, chip: loadChip(cpu), note: peakNote(stats.cpuHistory),
+                     series: [(stats.cpuHistory, Theme.cpu)], range: 0...top, rangeNote: L("máx. %@", percent(top)))
             TileGrid {
                 Tile(icon: "gearshape.2", value: percent(stats.cpuSystem), caption: L("Sistema"), tint: Theme.cpu)
                 Tile(icon: "person", value: percent(stats.cpuUser), caption: L("Usuario"), tint: Theme.cpu)
@@ -443,7 +485,9 @@ private struct GPUPanel: View {
         let g = stats.gpuDetail
         let gpu = stats.reading.gpu ?? 0
         PanelShell(title: "GPU", icon: "display", tint: Theme.gpu) {
-            HeroCard(title: L("Uso de la gráfica"), value: percent(gpu), detail: historySpan(), tint: Theme.gpu, chip: loadChip(gpu), note: peakNote(stats.gpuHistory), series: [(stats.gpuHistory, Theme.gpu)])
+            let top = min(chartCeiling(stats.gpuHistory, floor: 0.2), 1)
+            HeroCard(title: L("Uso de la gráfica"), value: percent(gpu), detail: historySpan(), tint: Theme.gpu, chip: loadChip(gpu), note: peakNote(stats.gpuHistory),
+                     series: [(stats.gpuHistory, Theme.gpu)], range: 0...top, rangeNote: L("máx. %@", percent(top)))
             TileGrid {
                 Tile(icon: "paintbrush", value: percent(g.renderer), caption: L("Renderizado"), tint: Theme.gpu)
                 Tile(icon: "square.grid.2x2", value: percent(g.tiler), caption: L("Tiler"), tint: Theme.gpu)
@@ -490,10 +534,10 @@ private struct DiskPanel: View {
     private var overview: some View {
         let d = stats.disk
         let used = stats.reading.ssd ?? 0
-        let peak = max((stats.readHistory + stats.writeHistory).max() ?? 1, 1)
+        let top = chartCeiling(stats.readHistory + stats.writeHistory, floor: 1_000_000)
         return PanelShell(title: L("Disco"), icon: "internaldrive", tint: Theme.disk, width: 360) {
             HeroCard(title: L("Espacio usado"), value: percent(used), detail: L("%@ libres de %@", formatBytes(d.free), formatBytes(d.total)), tint: Theme.disk,
-                     chip: used >= 0.9 ? (L("Casi lleno"), Theme.bad) : nil, note: L("SSD %@", degrees(stats.reading.ssdTemp)), series: [(stats.writeHistory, Theme.temp), (stats.readHistory, Theme.cpu)], maxValue: peak)
+                     chip: used >= 0.9 ? (L("Casi lleno"), Theme.bad) : nil, note: L("SSD %@", degrees(stats.reading.ssdTemp)), series: [(stats.writeHistory, Theme.temp), (stats.readHistory, Theme.cpu)], range: 0...top, rangeNote: L("máx. %@", formatRate(top)))
             breakdown(total: d.total, free: d.free)
             // Clean disk: lives here, next to the space
             HStack(spacing: 12) {
@@ -809,11 +853,12 @@ private struct PowerPanel: View {
 
     var body: some View {
         let watts = stats.reading.power ?? 0
+        let powerTop = chartCeiling(stats.powerHistory, floor: 10)
         // At this average rate, how much energy it would use in a month switched on
         let perMonth = stats.powerAvg * 24 * 30 / 1000
         PanelShell(title: L("Consumo"), icon: "powerplug.fill", tint: Theme.power) {
             HeroCard(title: L("Potencia del Mac"), value: String(format: "%.1f W", watts), detail: L("Lo que gasta todo el equipo ahora mismo"), tint: Theme.power, note: stats.powerHistory.count > 3 ? String(format: "pico %.1f W", stats.powerHistory.max() ?? 0) : nil,
-                     series: [(stats.powerHistory, Theme.power)], maxValue: max(stats.powerHistory.max() ?? 10, 10))
+                     series: [(stats.powerHistory, Theme.power)], range: 0...powerTop, rangeNote: L("máx. %@", String(format: "%.0f W", powerTop)))
             TileGrid {
                 Tile(icon: "chart.line.flattrend.xyaxis", value: String(format: "%.1f W", stats.powerAvg), caption: L("Promedio"), tint: Theme.power)
                 Tile(icon: "arrow.up.to.line", value: String(format: "%.1f W", stats.powerPeak), caption: L("Máximo"), tint: Theme.temp)
@@ -832,11 +877,12 @@ private struct NetworkPanel: View {
     var body: some View {
         let n = stats.net
         let peakDown = stats.downHistory.max() ?? 0, peakUp = stats.upHistory.max() ?? 0
+        let netTop = chartCeiling(stats.downHistory + stats.upHistory, floor: 100_000)
         PanelShell(title: L("Red"), icon: "arrow.up.arrow.down", tint: Theme.accent) {
             HeroCard(title: L("Bajada"), value: formatRate(n.downRate), detail: "↑ \(formatRate(n.upRate))", tint: Theme.accent,
                      note: stats.downHistory.count > 3 ? L("pico %@", formatRate(peakDown)) : nil,
                      series: [(stats.downHistory, Theme.accent), (stats.upHistory, Theme.temp)],
-                     maxValue: max(peakDown, peakUp, 1))
+                     range: 0...netTop, rangeNote: L("máx. %@", formatRate(netTop)))
             TileGrid {
                 Tile(icon: "arrow.down.circle", value: formatBytes(n.sessionDown), caption: L("Bajado en esta sesión"), tint: Theme.accent)
                 Tile(icon: "arrow.up.circle", value: formatBytes(n.sessionUp), caption: L("Subido en esta sesión"), tint: Theme.temp)
@@ -856,10 +902,12 @@ private struct TempPanel: View {
         let die = stats.sensors.filter { $0.name.contains("tdie") }.map(\.value)
         let battery = stats.sensors.first { $0.name.lowercased().contains("battery") }?.value
         let cpu = stats.reading.cpuTemp ?? 0
+        let tempRange = temperatureRange(stats.tempHistory)
         PanelShell(title: L("Temperaturas"), icon: "thermometer.medium", tint: Theme.temp) {
             HeroCard(title: L("Chip (media)"), value: degrees(stats.reading.cpuTemp),
                      detail: L("Más caliente %@ · más frío %@", degrees(die.max()), degrees(die.min())), tint: Theme.temp,
-                     chip: cpu > 85 ? (L("Caliente"), Theme.bad) : nil, series: [])
+                     chip: cpu > 85 ? (L("Caliente"), Theme.bad) : nil,
+                     series: [(stats.tempHistory, Theme.temp)], range: tempRange, rangeNote: "\(Int(tempRange.lowerBound))°–\(Int(tempRange.upperBound))°")
             // The three temperatures, together and in view
             HStack(spacing: 8) {
                 Tile(icon: "cpu", value: degrees(stats.reading.coreTemp), caption: "CPU", tint: Theme.cpu)

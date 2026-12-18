@@ -159,7 +159,7 @@ private struct LiveCard: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             Spacer(minLength: 0)
             if hasChart {
-                DashChart(series: series, range: range)
+                HistoryChart(series: series, range: range)
                     .frame(height: 52)
                     .overlay(alignment: .topTrailing) {
                         if let rangeNote { Text(rangeNote).font(.system(size: 9)).monospacedDigit().foregroundStyle(.tertiary).padding(.trailing, 10).padding(.top, 1) }
@@ -174,67 +174,6 @@ private struct LiveCard: View {
         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(tint.opacity(0.2), lineWidth: 1))
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
-}
-
-/// Dashboard history chart: a smooth curve (no overshoot), a soft fill, a faint guide at half height and a dot on the latest value.
-/// The newest sample is at the right edge; `range` is what the full height stands for (values outside it touch the edge).
-private struct DashChart: View {
-    let series: [(values: [Double], color: Color)]
-    var range: ClosedRange<Double> = 0...1
-
-    var body: some View {
-        Canvas { ctx, size in
-            let pad: CGFloat = 5                                            // room so the line and the dot aren't cut off
-            let step = (size.width - pad) / CGFloat(StatsStore.historyLength - 1)
-            let span = max(range.upperBound - range.lowerBound, 0.0001)
-
-            var guide = Path()
-            guide.move(to: CGPoint(x: 0, y: size.height / 2)); guide.addLine(to: CGPoint(x: size.width, y: size.height / 2))
-            ctx.stroke(guide, with: .color(.primary.opacity(0.08)), style: StrokeStyle(lineWidth: 0.6, dash: [3, 4]))
-
-            for s in series where s.values.count > 1 {
-                let n = s.values.count
-                let pts: [CGPoint] = s.values.enumerated().map { i, v in
-                    let f = CGFloat(min(max((v - range.lowerBound) / span, 0), 1))
-                    return CGPoint(x: size.width - pad - CGFloat(n - 1 - i) * step, y: pad + (size.height - pad * 2) * (1 - f))
-                }
-                var line = Path()
-                line.move(to: pts[0])
-                for k in 0..<(n - 1) {
-                    let p0 = pts[max(k - 1, 0)], p1 = pts[k], p2 = pts[k + 1], p3 = pts[min(k + 2, n - 1)]
-                    let lo = min(p1.y, p2.y), hi = max(p1.y, p2.y)         // keeping the handles between the two heights avoids overshoot
-                    let c1 = CGPoint(x: p1.x + (p2.x - p0.x) / 6, y: min(max(p1.y + (p2.y - p0.y) / 6, lo), hi))
-                    let c2 = CGPoint(x: p2.x - (p3.x - p1.x) / 6, y: min(max(p2.y - (p3.y - p1.y) / 6, lo), hi))
-                    line.addCurve(to: p2, control1: c1, control2: c2)
-                }
-                var area = line
-                area.addLine(to: CGPoint(x: pts[n - 1].x, y: size.height)); area.addLine(to: CGPoint(x: pts[0].x, y: size.height)); area.closeSubpath()
-                ctx.fill(area, with: .linearGradient(Gradient(colors: [s.color.opacity(0.32), s.color.opacity(0)]), startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)))
-                ctx.stroke(line, with: .color(s.color.opacity(0.95)), style: StrokeStyle(lineWidth: 1.7, lineCap: .round, lineJoin: .round))
-                let last = pts[n - 1]
-                ctx.fill(Path(ellipseIn: CGRect(x: last.x - 3, y: last.y - 3, width: 6, height: 6)), with: .color(s.color))
-            }
-        }
-    }
-}
-
-/// Top of the axis for a rate or power chart: it follows the usual peaks (so one spike doesn't flatten everything else),
-/// is a round number, and never ends below the latest value.
-private func chartCeiling(_ values: [Double], floor: Double) -> Double {
-    guard !values.isEmpty else { return floor }
-    let sorted = values.sorted()
-    let p90 = sorted[Int(Double(sorted.count - 1) * 0.9)]
-    let want = max(p90 * 1.3, (values.last ?? 0) * 1.1, floor)
-    let magnitude = pow(10, (log10(want)).rounded(.down))
-    for m in [1.0, 2.0, 2.5, 5.0, 10.0] where m * magnitude >= want { return m * magnitude }
-    return want
-}
-
-/// Axis for temperatures: a few degrees around what happened, at least 12° tall
-private func temperatureRange(_ values: [Double]) -> ClosedRange<Double> {
-    guard let lo = values.min(), let hi = values.max() else { return 30...80 }
-    let mid = (lo + hi) / 2, half = max((hi - lo) / 2 + 2, 6)
-    return (mid - half).rounded(.down)...(mid + half).rounded(.up)
 }
 
 /// Split bar (user / system / free) with its legend
