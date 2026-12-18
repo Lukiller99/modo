@@ -240,7 +240,7 @@ final class StatsStore {
     /// Only for the README screenshots: a calm, coherent sample scene. Fills a minute of history with smooth
     /// curves and puts on the cards the same figures those curves end at (the real Mac may be under load
     /// right when the screenshot is taken, and the lines would come out flat). It touches nothing on the Mac and isn't saved.
-    func seedDemoHistory() {
+    func seedDemoHistory(spike: Bool = false) {
         let n = Self.historyLength
         func wave(_ end: Double, amp: Double, phase: Double, spiky: Bool = false, range: ClosedRange<Double>) -> [Double] {
             var out: [Double] = (0..<n).map { i in
@@ -263,6 +263,7 @@ final class StatsStore {
         fanHistory = wave(1180, amp: 140, phase: 3.9, range: 1000...4900)
         downHistory = wave(1_800_000, amp: 1_500_000, phase: 5.0, spiky: true, range: 20_000...20_000_000)
         upHistory = wave(160_000, amp: 120_000, phase: 2.7, spiky: true, range: 5_000...2_000_000)
+        if spike { for k in 6...9 { gpuHistory[k] = 0.97; cpuHistory[k] = 0.9; powerHistory[k] = 46 } }       // one-off spike, to test how charts handle it
         // Card figures = the last point of each curve
         reading.cpu = cpuHistory[n - 1]; reading.gpu = gpuHistory[n - 1]; reading.power = powerHistory[n - 1]
         reading.cpuTemp = 54; reading.coreTemp = 55; reading.gpuTemp = 52; reading.ssdTemp = 47

@@ -159,11 +159,7 @@ private struct LiveCard: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             Spacer(minLength: 0)
             if hasChart {
-                HistoryChart(series: series, range: range)
-                    .frame(height: 52)
-                    .overlay(alignment: .topTrailing) {
-                        if let rangeNote { Text(rangeNote).font(.system(size: 9)).monospacedDigit().foregroundStyle(.tertiary).padding(.trailing, 10).padding(.top, 1) }
-                    }
+                HistoryChart(series: series, range: range, note: rangeNote).frame(height: 52)
             }
         }
         .frame(height: 152, alignment: .top)

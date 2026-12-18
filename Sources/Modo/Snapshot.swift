@@ -77,7 +77,7 @@ enum Snapshot {
         // MODO_SNAPSHOT_DASH=1 → only the README's Dashboard, with full charts (a minute of sample history)
         if ProcessInfo.processInfo.environment["MODO_SNAPSHOT_DASH"] != nil {
             for _ in 0..<3 { stats.refresh(); try? await Task.sleep(for: .milliseconds(800)) }
-            stats.seedDemoHistory()
+            stats.seedDemoHistory(spike: ProcessInfo.processInfo.environment["MODO_SNAPSHOT_SPIKE"] != nil)
             await shot("dashboard-full", PanelView(store: store, stats: stats, state: { let s = PanelState(); s.section = .dashboard; return s }()).frame(width: 1120, height: 1500), wait: 1.5, scale: 1)
             // The widget panels with the same sample history (to review their charts)
             for (name, kind) in [("panel-cpu", WidgetKind.cpu), ("panel-ram", .ram), ("panel-gpu", .gpu), ("panel-power", .power), ("panel-net", .network), ("panel-temp", .temp)] {

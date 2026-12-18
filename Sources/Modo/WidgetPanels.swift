@@ -95,28 +95,42 @@ private struct PanelShell<Content: View>: View {
     }
 }
 
-/// History chart (Dashboard cards and widget panels): a smooth curve (no overshoot), a soft fill, a faint guide at half height and a dot on the latest value.
-/// The newest sample is at the right edge; `range` is what the full height stands for (values outside it touch the edge).
+/// History chart (Dashboard cards and widget panels): a smooth curve (no overshoot), a soft fill, a faint guide at half height
+/// and a dot on the latest value. The newest sample is at the right edge.
+/// `range` is the usual scale. A one-off spike above it isn't cut flat: it is squeezed into a band of extra headroom above the
+/// scale's top line (where `note` is written), so it still reads as a spike without flattening everything else.
 struct HistoryChart: View {
     let series: [(values: [Double], color: Color)]
     var range: ClosedRange<Double> = 0...1
+    var note: String?
 
     var body: some View {
         Canvas { ctx, size in
             let pad: CGFloat = 5                                            // room so the line and the dot aren't cut off
             let step = (size.width - pad) / CGFloat(StatsStore.historyLength - 1)
             let span = max(range.upperBound - range.lowerBound, 0.0001)
+            let peak = series.flatMap(\.values).max() ?? range.upperBound
+            let over = (peak - range.lowerBound) / span > 1.0001
+            let head = over ? 0.22 : 0.0                                    // extra height reserved for spikes above the scale
+            let usable = size.height - pad * 2
+            func y(_ v: Double) -> CGFloat {
+                let x = (v - range.lowerBound) / span
+                let f = x <= 1 ? max(x, 0) : 1 + head * (1 - 1 / x)         // above the scale: compressed, never above 1 + head
+                return pad + usable * (1 - CGFloat(f / (1 + head)))
+            }
+            let top = y(range.upperBound)
 
-            var guide = Path()
-            guide.move(to: CGPoint(x: 0, y: size.height / 2)); guide.addLine(to: CGPoint(x: size.width, y: size.height / 2))
-            ctx.stroke(guide, with: .color(.primary.opacity(0.08)), style: StrokeStyle(lineWidth: 0.6, dash: [3, 4]))
+            func dashed(_ at: CGFloat, _ opacity: Double) {
+                var p = Path(); p.move(to: CGPoint(x: 0, y: at)); p.addLine(to: CGPoint(x: size.width, y: at))
+                ctx.stroke(p, with: .color(.primary.opacity(opacity)), style: StrokeStyle(lineWidth: 0.6, dash: [3, 4]))
+            }
+            dashed(y(range.lowerBound + span / 2), 0.08)
+            if over { dashed(top, 0.16) }
+            if let note { ctx.draw(Text(note).font(.system(size: 9)).monospacedDigit().foregroundColor(.secondary.opacity(0.75)), at: CGPoint(x: size.width - 10, y: top + 2), anchor: .topTrailing) }
 
             for s in series where s.values.count > 1 {
                 let n = s.values.count
-                let pts: [CGPoint] = s.values.enumerated().map { i, v in
-                    let f = CGFloat(min(max((v - range.lowerBound) / span, 0), 1))
-                    return CGPoint(x: size.width - pad - CGFloat(n - 1 - i) * step, y: pad + (size.height - pad * 2) * (1 - f))
-                }
+                let pts: [CGPoint] = s.values.enumerated().map { i, v in CGPoint(x: size.width - pad - CGFloat(n - 1 - i) * step, y: y(v)) }
                 var line = Path()
                 line.move(to: pts[0])
                 for k in 0..<(n - 1) {
@@ -185,11 +199,7 @@ private struct HeroCard: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 14).padding(.top, 14).padding(.bottom, hasChart ? 8 : 14)
             if hasChart {
-                HistoryChart(series: series, range: range)
-                    .frame(height: 62)
-                    .overlay(alignment: .topTrailing) {
-                        if let rangeNote { Text(rangeNote).font(.system(size: 9)).monospacedDigit().foregroundStyle(.tertiary).padding(.trailing, 12).padding(.top, 1) }
-                    }
+                HistoryChart(series: series, range: range, note: rangeNote).frame(height: 62)
             }
         }
         .solidCard(radius: 16, wash: tint.opacity(0.09))
