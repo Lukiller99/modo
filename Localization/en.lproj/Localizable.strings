@@ -59,7 +59,7 @@
 "Blanco" = "White";
 "Borrar el modo" = "Delete the mode";
 "Borrar este modo" = "Delete this mode";
-"CPU y GPU, dos números apilados." = "CPU and GPU, two stacked numbers.";
+"Temperatura media del chip, en un número." = "Average chip temperature, as one number.";
 "Cableada" = "Wired";
 "Cachés y residuos de apps borradas." = "Caches and leftovers of deleted apps.";
 "Cada modo es un archivo .zsh que también puedes editar a mano." = "Each mode is a .zsh file that you can also edit by hand.";
@@ -457,3 +457,11 @@
 "La curva necesita el acceso sin contraseña: actívalo en Panel de control → Permisos." = "The curve needs passwordless access: turn it on in Control panel → Permissions.";
 "Se quitó el acceso sin contraseña: la curva se detuvo." = "Passwordless access was removed: the curve stopped.";
 "VENTILADOR" = "FAN";
+
+/* Estilos de la barra (solo capturas de desarrollo) */
+"automático" = "automatic";
+"por dato · redondeada" = "by value · rounded";
+"según la carga · mono · grande" = "by load · mono · large";
+"acento · serif · pequeño" = "accent · serif · small";
+"blanco · sistema" = "white · system";
+"por widget" = "per widget";

@@ -70,6 +70,7 @@ enum Snapshot {
         var demo = stats.reading
         demo.netDown = 1_400_000; demo.netUp = 32_000
         if demo.cpu == nil { demo.cpu = 0.18 }
+        demo.cpuTemp = 54     // temperatura media de ejemplo (la del Mac real depende del momento)
         let strip = HStack(spacing: 0) {
             ForEach(WidgetKind.allCases.filter { $0 != .modes }) { kind in
                 if let img = widgetMenuBarImage(kind, reading: demo, compact: false, padding: 8) {
@@ -92,7 +93,7 @@ enum Snapshot {
         let styles = VStack(alignment: .leading, spacing: 6) {
             ForEach(looks.indices, id: \.self) { i in
                 HStack(spacing: 10) {
-                    Text(looks[i].0).font(.system(size: 9)).foregroundStyle(.white.opacity(0.6)).frame(width: 150, alignment: .leading)
+                    Text(L(looks[i].0)).font(.system(size: 9)).foregroundStyle(.white.opacity(0.6)).frame(width: 150, alignment: .leading)
                     ForEach(WidgetKind.allCases.filter { $0 != .modes }) { kind in
                         if let img = widgetMenuBarImage(kind, reading: demo, compact: looks[i].2, padding: 6, look: looks[i].1) {
                             if looks[i].1.usesTemplate(kind) { Image(nsImage: img).renderingMode(.template).foregroundStyle(.white) } else { Image(nsImage: img) }
@@ -105,7 +106,16 @@ enum Snapshot {
         if let tiff = r2.nsImage?.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff), let png = rep.representation(using: .png, properties: [:]) {
             try? png.write(to: URL(fileURLWithPath: "\(dir)/0b-estilos.png"))
         }
-        if ProcessInfo.processInfo.environment["MODO_SNAPSHOT_BAR"] != nil { return }
+        if let bar = ProcessInfo.processInfo.environment["MODO_SNAPSHOT_BAR"] {
+            // MODO_SNAPSHOT_BAR=docs → además, los paneles Widgets y Apariencia del README (con la barra de ejemplo a la vista)
+            if bar == "docs" {
+                for _ in 0..<3 { stats.refresh(); try? await Task.sleep(for: .milliseconds(800)) }
+                await shot("8-panel-widgets", PanelView(store: store, stats: stats, state: { let s = PanelState(); s.section = .widgets; return s }()).frame(width: 1120, height: 640), wait: 1.5)
+                await shot("10-panel-apariencia", PanelView(store: store, stats: stats, state: { let s = PanelState(); s.section = .apariencia; return s }()).frame(width: 1120, height: 960), wait: 1.5)
+                fflush(stdout); NSApp.terminate(nil)
+            }
+            return
+        }
         for _ in 0..<5 { stats.refresh(); try? await Task.sleep(for: .milliseconds(800)) }   // historial y procesos de ejemplo
         PopoverTracker.shared.set(.cpu, open: true); PopoverTracker.shared.set(.ram, open: true)
 

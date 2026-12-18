@@ -25,7 +25,7 @@ enum WidgetKind: String, CaseIterable, Identifiable {
     }
     var summary: String {
         switch self {
-        case .temp: L("CPU y GPU, dos números apilados.")
+        case .temp: L("Temperatura media del chip, en un número.")
         case .gpu: L("Uso de la tarjeta gráfica.")
         case .cpu: L("Uso del procesador, núcleos y procesos.")
         case .ram: L("Memoria en uso, presión y procesos.")
@@ -558,7 +558,7 @@ struct WidgetBarView: View {
         case .ram: reading.ram ?? 0
         case .disk: reading.ssd ?? 0
         case .power: min((reading.power ?? 0) / 60, 1)
-        case .temp: min(((reading.coreTemp ?? reading.cpuTemp) ?? 0) / 100, 1)
+        case .temp: min(((reading.cpuTemp ?? reading.coreTemp) ?? 0) / 100, 1)
         default: 0
         }
     }
@@ -586,7 +586,7 @@ struct WidgetBarView: View {
         }
     }
 
-    private var label: String { kind == .disk ? "SSD" : kind.title.uppercased() }
+    private var label: String { kind == .disk ? "SSD" : kind == .temp ? "TEMP" : kind.title.uppercased() }
     private var value: String {
         switch kind {
         case .cpu: pct(reading.cpu)
@@ -594,6 +594,7 @@ struct WidgetBarView: View {
         case .ram: pct(reading.ram)
         case .disk: pct(reading.ssd)
         case .power: reading.power.map { String(format: "%.1f W", $0) } ?? "—"
+        case .temp: deg(reading.cpuTemp ?? reading.coreTemp)      // la media del chip, la misma «Chip (media)» del panel
         default: ""
         }
     }
@@ -612,26 +613,9 @@ struct WidgetBarView: View {
         }
     }
 
-    private func tempLine(_ symbol: String, _ value: Double?) -> some View {
-        HStack(spacing: 3) {
-            Image(systemName: symbol).font(.system(size: 8 * scale, weight: .semibold)).opacity(0.65)
-            Text(deg(value)).font(.system(size: 10.5 * scale, weight: .semibold, design: design)).monospacedDigit()
-        }
-    }
-
     var body: some View {
         Group {
-            if kind == .temp {
-                if compact {
-                    Text("\(deg(reading.coreTemp ?? reading.cpuTemp)) \(deg(reading.gpuTemp))").font(.system(size: 12 * scale, weight: .semibold, design: design)).monospacedDigit()
-                } else {
-                    // Arriba la CPU y abajo la GPU, cada una con su iconito
-                    VStack(alignment: .trailing, spacing: -1.5) {
-                        tempLine("cpu", reading.coreTemp ?? reading.cpuTemp)
-                        tempLine("display", reading.gpuTemp)
-                    }
-                }
-            } else if kind == .network {
+            if kind == .network {
                 if compact {
                     Text("↓\(barRate(reading.netDown)) ↑\(barRate(reading.netUp))").font(.system(size: 12 * scale, weight: .semibold, design: design)).monospacedDigit()
                 } else {
