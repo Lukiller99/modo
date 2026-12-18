@@ -291,10 +291,10 @@ enum FanProfile: String {
 }
 
 /// Perfil «Curva»: el usuario dibuja qué velocidad quiere a cada temperatura (cinco puntos que se arrastran) y la app
-/// la sigue leyendo el punto más caliente del chip.
+/// la sigue leyendo la temperatura media del chip (la misma «Chip (media)» que enseña el panel).
 ///  · sube de inmediato cuando la curva pide más y baja poco a poco, para que el ventilador no vaya y venga;
 ///  · opcionalmente, por debajo del primer punto lo dirige el Mac (ventilador en automático) y la curva solo actúa al pasarlo;
-///  · seguridad fija: a `safetyTemp` el ventilador va al máximo, diga lo que diga la curva.
+///  · seguridad fija: si el punto más caliente del chip llega a `safetyTemp`, el ventilador va al máximo, diga lo que diga la curva.
 /// Hace falta el acceso sin contraseña (si no, cada ajuste pediría la contraseña).
 @MainActor
 @Observable
@@ -316,10 +316,11 @@ final class FanProfiles {
     private var lastStep = Date.distantPast
     private let key = "fan.profile"
     private let curveKey = "fan.curve"
+    private let versionKey = "fan.curve.version"
     private let belowKey = "fan.curve.autoBelow"
 
     /// Por seguridad, a esta temperatura el ventilador va al máximo
-    static let safetyTemp = 90.0
+    static let safetyTemp = 100.0       // se mide en el punto más caliente del chip, no en la media
     static let stepSeconds = 4.0            // cada cuánto decide
     static let coolDownStep = 0.05          // cuánto puede bajar el nivel en cada decisión (de 0 a 1)
     static let releaseMargin = 3.0          // grados por debajo del primer punto para soltar el control (evita ir y venir)
@@ -327,13 +328,21 @@ final class FanProfiles {
     init() {
         let defaults = UserDefaults.standard
         active = FanProfile(rawValue: defaults.string(forKey: key) ?? "") ?? .automatico     // «freeze» (versiones anteriores) pasa a automático
+        // Hasta la versión 0.5 la curva seguía el punto más caliente del chip; ahora sigue la media. Una curva guardada
+        // con el criterio antiguo quedaría muy suave, así que se descarta y se vuelve al ajuste de fábrica.
+        if defaults.integer(forKey: versionKey) < 2 { defaults.removeObject(forKey: curveKey); defaults.set(2, forKey: versionKey) }
         curve = FanCurve(encoded: defaults.array(forKey: curveKey) as? [Double]) ?? .balanced
         autoBelow = defaults.object(forKey: belowKey) as? Bool ?? true
     }
 
-    /// Temperatura del punto más caliente del chip
+    /// Temperatura del punto más caliente del chip (solo para la seguridad)
     static func hotspot(_ stats: StatsStore) -> Double? {
         stats.sensors.filter { $0.name.contains("tdie") }.map(\.value).max() ?? stats.reading.cpuTemp
+    }
+
+    /// Temperatura media del chip: la que sigue la curva y la que ves en el panel y en el widget
+    static func average(_ stats: StatsStore) -> Double? {
+        stats.reading.cpuTemp ?? stats.reading.coreTemp
     }
 
     // MARK: Edición de la curva
@@ -395,12 +404,13 @@ final class FanProfiles {
         guard active == .curva else { return }
         guard FanController.isInstalled() else { notice = L("Se quitó el acceso sin contraseña: la curva se detuvo."); deactivate(); return }
         let controller = FanController.shared
-        guard !controller.busy, let fan = stats.fans.first, let raw = Self.hotspot(stats) else { return }
+        guard !controller.busy, let fan = stats.fans.first, let raw = Self.average(stats) else { return }
+        let hot = Self.hotspot(stats) ?? raw
         let now = Date()
         guard now.timeIntervalSince(lastStep) >= Self.stepSeconds else { return }
         lastStep = now
 
-        // Los sensores saltan: se suaviza (pero la seguridad mira la lectura cruda)
+        // Los sensores saltan: se suaviza (pero la seguridad mira el punto más caliente, sin suavizar)
         let temp = smoothed.map { $0 * 0.5 + raw * 0.5 } ?? raw
         smoothed = temp
 
@@ -408,13 +418,13 @@ final class FanProfiles {
         if autoBelow {
             let start = curve.points[0].temp
             if !engaged {
-                guard temp >= start || raw >= Self.safetyTemp else {
+                guard temp >= start || hot >= Self.safetyTemp else {
                     if fan.manual { controller.setAutomatic(fan: fan.index) { stats.refresh() } }   // en espera = ventilador en automático
                     targetRPM = nil; level = 0
                     return
                 }
                 engaged = true; calmSince = nil
-            } else if temp < start - Self.releaseMargin && raw < Self.safetyTemp {
+            } else if temp < start - Self.releaseMargin && hot < Self.safetyTemp {
                 calmSince = calmSince ?? now
                 if now.timeIntervalSince(calmSince ?? now) >= 30 {
                     engaged = false; calmSince = nil; targetRPM = nil; level = 0
@@ -424,7 +434,7 @@ final class FanProfiles {
             } else { calmSince = nil }
         }
 
-        safety = raw >= Self.safetyTemp
+        safety = hot >= Self.safetyTemp
         let wanted = safety ? 1 : curve.level(at: temp)
         level = wanted >= level ? wanted : max(wanted, level - Self.coolDownStep)    // sube de golpe, baja despacio
 

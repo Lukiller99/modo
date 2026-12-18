@@ -619,10 +619,7 @@ private struct FanCurveEditor: View {
             let x: (Double) -> CGFloat = { plot.minX + CGFloat(($0 - FanCurve.minTemp) / (FanCurve.maxTemp - FanCurve.minTemp)) * plot.width }
             let y: (Double) -> CGFloat = { plot.maxY - CGFloat($0) * plot.height }
             ZStack(alignment: .topLeading) {
-                // Fondo: líneas de velocidad (mínimo, mitad, máximo) y zona de seguridad
-                Rectangle().fill(Theme.bad.opacity(0.10))
-                    .frame(width: plot.maxX - x(FanProfiles.safetyTemp), height: plot.height)
-                    .position(x: (x(FanProfiles.safetyTemp) + plot.maxX) / 2, y: plot.midY)
+                // Fondo: líneas de velocidad (mínimo, cuartos y máximo)
                 ForEach(Self.levels, id: \.self) { l in
                     Path { p in p.move(to: CGPoint(x: plot.minX, y: y(l))); p.addLine(to: CGPoint(x: plot.maxX, y: y(l))) }
                         .stroke(Color.primary.opacity(0.10), style: StrokeStyle(lineWidth: 1, dash: l == 0 || l == 1 ? [] : [3, 3]))
@@ -689,7 +686,7 @@ private struct FanCurveEditor: View {
 
 private struct FanCard: View {
     let fan: FanInfo
-    /// Temperatura del punto más caliente del chip (la que usa la curva)
+    /// Temperatura media del chip (la que usa la curva y la que enseña el panel)
     let chipTemp: Double
     let refresh: @MainActor @Sendable () -> Void
     private let controller = FanController.shared
@@ -767,7 +764,7 @@ private struct FanCard: View {
             }
         }
         .toggleStyle(.switch).controlSize(.small)
-        Text(L("Arrastra los puntos para elegir cuántas RPM quieres a cada temperatura. Por seguridad, a %@° el ventilador va al máximo pase lo que pase (zona roja).", Int(FanProfiles.safetyTemp)))
+        Text(L("Arrastra los puntos para elegir cuántas RPM quieres a cada temperatura. Por seguridad, si el punto más caliente del chip llega a %@°, el ventilador va al máximo pase lo que pase.", Int(FanProfiles.safetyTemp)))
             .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
     }
 
@@ -871,7 +868,7 @@ private struct TempPanel: View {
                 if let battery { Tile(icon: "battery.75percent", value: degrees(battery), caption: L("Batería"), tint: Theme.ram) }
             }
             ForEach(stats.fans) { fan in
-                FanCard(fan: fan, chipTemp: FanProfiles.hotspot(stats) ?? stats.reading.cpuTemp ?? 0) { stats.refresh() }
+                FanCard(fan: fan, chipTemp: FanProfiles.average(stats) ?? 0) { stats.refresh() }
             }
         }
     }

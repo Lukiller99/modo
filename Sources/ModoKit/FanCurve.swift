@@ -8,7 +8,7 @@ public struct FanCurvePoint: Equatable, Sendable {
     public init(temp: Double, level: Double) { self.temp = temp; self.level = level }
 }
 
-/// Curva «temperatura → velocidad» de cinco puntos. Siempre válida: los puntos van ordenados por temperatura,
+/// Curva «temperatura media del chip → velocidad» de cinco puntos. Siempre válida: los puntos van ordenados por temperatura,
 /// separados al menos `minGap` grados y la velocidad nunca baja al subir la temperatura. A la izquierda del primer punto
 /// y a la derecha del último la curva sigue plana.
 public struct FanCurve: Equatable, Sendable {
@@ -26,11 +26,11 @@ public struct FanCurve: Equatable, Sendable {
     // MARK: Ajustes de fábrica
 
     /// Poco ruido: el ventilador espera a que el chip esté bastante caliente
-    public static let silent = FanCurve(points: [(55, 0), (68, 0.15), (78, 0.40), (86, 0.75), (92, 1)].map { FanCurvePoint(temp: $0.0, level: $0.1) })
+    public static let silent = FanCurve(points: [(55, 0), (62, 0.15), (70, 0.40), (78, 0.75), (85, 1)].map { FanCurvePoint(temp: $0.0, level: $0.1) })
     /// Punto medio: sube de forma progresiva
-    public static let balanced = FanCurve(points: [(50, 0), (60, 0.20), (70, 0.45), (80, 0.75), (88, 1)].map { FanCurvePoint(temp: $0.0, level: $0.1) })
+    public static let balanced = FanCurve(points: [(45, 0), (55, 0.20), (63, 0.45), (71, 0.75), (78, 1)].map { FanCurvePoint(temp: $0.0, level: $0.1) })
     /// Lo más fresco posible, aunque haga más ruido (lo que hacía el antiguo modo Freeze)
-    public static let cold = FanCurve(points: [(40, 0.30), (50, 0.45), (60, 0.65), (70, 0.85), (78, 1)].map { FanCurvePoint(temp: $0.0, level: $0.1) })
+    public static let cold = FanCurve(points: [(38, 0.30), (45, 0.45), (52, 0.65), (60, 0.85), (68, 1)].map { FanCurvePoint(temp: $0.0, level: $0.1) })
 
     // MARK: Lectura
 

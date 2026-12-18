@@ -453,7 +453,7 @@
 "Ahora: chip %@° → la curva pide %@ RPM" = "Now: chip %@° → the curve asks for %@ RPM";
 "Automático por debajo del primer punto" = "Automatic below the first point";
 "Mientras el chip esté por debajo de %@°, lo lleva el Mac; la curva actúa al pasarlos." = "While the chip is below %@°, the Mac runs the fan; the curve takes over above it.";
-"Arrastra los puntos para elegir cuántas RPM quieres a cada temperatura. Por seguridad, a %@° el ventilador va al máximo pase lo que pase (zona roja)." = "Drag the points to choose how many RPM you want at each temperature. For safety, at %@° the fan goes to maximum no matter what (red zone).";
+"Arrastra los puntos para elegir cuántas RPM quieres a cada temperatura. Por seguridad, si el punto más caliente del chip llega a %@°, el ventilador va al máximo pase lo que pase." = "Drag the points to choose how many RPM you want at each temperature. For safety, if the hottest point of the chip reaches %@°, the fan goes to maximum no matter what.";
 "La curva necesita el acceso sin contraseña: actívalo en Panel de control → Permisos." = "The curve needs passwordless access: turn it on in Control panel → Permissions.";
 "Se quitó el acceso sin contraseña: la curva se detuvo." = "Passwordless access was removed: the curve stopped.";
 "VENTILADOR" = "FAN";
