@@ -121,6 +121,8 @@ final class StatsStore {
     private(set) var sensors: [SensorReading] = []
     private(set) var fans: [FanInfo] = []
     private(set) var powerHistory: [Double] = []
+    private(set) var tempHistory: [Double] = []          // average chip temperature, °C
+    private(set) var fanHistory: [Double] = []           // first fan, RPM
     let breakdown = DiskBreakdown()
     @ObservationIgnored private var tempBusy = false          // a temperature reading is in progress
     private(set) var powerAvg = 0.0          // watts, since Modo was opened
@@ -210,6 +212,8 @@ final class StatsStore {
         if let v = r.gpu { push(&gpuHistory, v) }
         if let v = r.ram { push(&ramHistory, v) }
         if let v = r.power { push(&powerHistory, v) }
+        if let v = r.cpuTemp { push(&tempHistory, v) }
+        if let rpm = fans.first?.rpm { push(&fanHistory, rpm) }
     }
 
     /// Total system consumption (SMC key PSTR, in watts): no permissions. It is integrated over time to get Wh.
@@ -255,6 +259,8 @@ final class StatsStore {
         powerHistory = wave(15.2, amp: 4.5, phase: 3.3, range: 5...60)
         readHistory = wave(6_000_000, amp: 5_000_000, phase: 0.9, spiky: true, range: 50_000...60_000_000)
         writeHistory = wave(3_000_000, amp: 2_500_000, phase: 4.2, spiky: true, range: 50_000...60_000_000)
+        tempHistory = wave(54, amp: 3.5, phase: 1.7, range: 30...90)
+        fanHistory = wave(1180, amp: 140, phase: 3.9, range: 1000...4900)
         downHistory = wave(1_800_000, amp: 1_500_000, phase: 5.0, spiky: true, range: 20_000...20_000_000)
         upHistory = wave(160_000, amp: 120_000, phase: 2.7, spiky: true, range: 5_000...2_000_000)
         // Card figures = the last point of each curve

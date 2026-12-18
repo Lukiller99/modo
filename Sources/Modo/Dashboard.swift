@@ -141,7 +141,9 @@ private struct LiveCard: View {
     var detail: String?
     let tint: Color
     var series: [(values: [Double], color: Color)] = []
-    var maxValue: Double = 1
+    var range: ClosedRange<Double> = 0...1          // what the chart's height spans
+    var rangeNote: String?                          // small note on the chart, e.g. "max. 46 W"
+    var symbol: String?                             // faint icon for cards that have no chart
 
     private var hasChart: Bool { series.contains { $0.values.count > 1 } }
 
@@ -153,16 +155,86 @@ private struct LiveCard: View {
                 Text(caption ?? " ").font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 Text(detail ?? " ").font(.caption2).foregroundStyle(.tertiary).lineLimit(1).minimumScaleFactor(0.8)
             }
-            .padding(.horizontal, 12).padding(.top, 12).padding(.bottom, hasChart ? 6 : 12)
+            .padding(.horizontal, 12).padding(.top, 12).padding(.bottom, hasChart ? 4 : 12)
             .frame(maxWidth: .infinity, alignment: .leading)
             Spacer(minLength: 0)
-            if hasChart { Sparkline(series: series, maxValue: maxValue).frame(height: 34) }
+            if hasChart {
+                DashChart(series: series, range: range)
+                    .frame(height: 52)
+                    .overlay(alignment: .topTrailing) {
+                        if let rangeNote { Text(rangeNote).font(.system(size: 9)).monospacedDigit().foregroundStyle(.tertiary).padding(.trailing, 10).padding(.top, 1) }
+                    }
+            }
         }
-        .frame(height: 132, alignment: .top)
+        .frame(height: 152, alignment: .top)
+        .overlay(alignment: .bottomTrailing) {
+            if let symbol, !hasChart { Image(systemName: symbol).font(.system(size: 40, weight: .light)).foregroundStyle(tint.opacity(0.16)).padding(14) }
+        }
         .solidCard(radius: 14, wash: tint.opacity(0.09))
         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(tint.opacity(0.2), lineWidth: 1))
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
+}
+
+/// Dashboard history chart: a smooth curve (no overshoot), a soft fill, a faint guide at half height and a dot on the latest value.
+/// The newest sample is at the right edge; `range` is what the full height stands for (values outside it touch the edge).
+private struct DashChart: View {
+    let series: [(values: [Double], color: Color)]
+    var range: ClosedRange<Double> = 0...1
+
+    var body: some View {
+        Canvas { ctx, size in
+            let pad: CGFloat = 5                                            // room so the line and the dot aren't cut off
+            let step = (size.width - pad) / CGFloat(StatsStore.historyLength - 1)
+            let span = max(range.upperBound - range.lowerBound, 0.0001)
+
+            var guide = Path()
+            guide.move(to: CGPoint(x: 0, y: size.height / 2)); guide.addLine(to: CGPoint(x: size.width, y: size.height / 2))
+            ctx.stroke(guide, with: .color(.primary.opacity(0.08)), style: StrokeStyle(lineWidth: 0.6, dash: [3, 4]))
+
+            for s in series where s.values.count > 1 {
+                let n = s.values.count
+                let pts: [CGPoint] = s.values.enumerated().map { i, v in
+                    let f = CGFloat(min(max((v - range.lowerBound) / span, 0), 1))
+                    return CGPoint(x: size.width - pad - CGFloat(n - 1 - i) * step, y: pad + (size.height - pad * 2) * (1 - f))
+                }
+                var line = Path()
+                line.move(to: pts[0])
+                for k in 0..<(n - 1) {
+                    let p0 = pts[max(k - 1, 0)], p1 = pts[k], p2 = pts[k + 1], p3 = pts[min(k + 2, n - 1)]
+                    let lo = min(p1.y, p2.y), hi = max(p1.y, p2.y)         // keeping the handles between the two heights avoids overshoot
+                    let c1 = CGPoint(x: p1.x + (p2.x - p0.x) / 6, y: min(max(p1.y + (p2.y - p0.y) / 6, lo), hi))
+                    let c2 = CGPoint(x: p2.x - (p3.x - p1.x) / 6, y: min(max(p2.y - (p3.y - p1.y) / 6, lo), hi))
+                    line.addCurve(to: p2, control1: c1, control2: c2)
+                }
+                var area = line
+                area.addLine(to: CGPoint(x: pts[n - 1].x, y: size.height)); area.addLine(to: CGPoint(x: pts[0].x, y: size.height)); area.closeSubpath()
+                ctx.fill(area, with: .linearGradient(Gradient(colors: [s.color.opacity(0.32), s.color.opacity(0)]), startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)))
+                ctx.stroke(line, with: .color(s.color.opacity(0.95)), style: StrokeStyle(lineWidth: 1.7, lineCap: .round, lineJoin: .round))
+                let last = pts[n - 1]
+                ctx.fill(Path(ellipseIn: CGRect(x: last.x - 3, y: last.y - 3, width: 6, height: 6)), with: .color(s.color))
+            }
+        }
+    }
+}
+
+/// Top of the axis for a rate or power chart: it follows the usual peaks (so one spike doesn't flatten everything else),
+/// is a round number, and never ends below the latest value.
+private func chartCeiling(_ values: [Double], floor: Double) -> Double {
+    guard !values.isEmpty else { return floor }
+    let sorted = values.sorted()
+    let p90 = sorted[Int(Double(sorted.count - 1) * 0.9)]
+    let want = max(p90 * 1.3, (values.last ?? 0) * 1.1, floor)
+    let magnitude = pow(10, (log10(want)).rounded(.down))
+    for m in [1.0, 2.0, 2.5, 5.0, 10.0] where m * magnitude >= want { return m * magnitude }
+    return want
+}
+
+/// Axis for temperatures: a few degrees around what happened, at least 12° tall
+private func temperatureRange(_ values: [Double]) -> ClosedRange<Double> {
+    guard let lo = values.min(), let hi = values.max() else { return 30...80 }
+    let mid = (lo + hi) / 2, half = max((hi - lo) / 2 + 2, 6)
+    return (mid - half).rounded(.down)...(mid + half).rounded(.up)
 }
 
 /// Split bar (user / system / free) with its legend
@@ -263,25 +335,40 @@ struct DashboardPane: View {
         let ram = stats.reading.ram ?? 0
         let gpu = stats.reading.gpu ?? 0
         let ssd = stats.reading.ssd ?? 0
-        let peak = max((stats.readHistory + stats.writeHistory).max() ?? 1, 1)
         let fan = stats.fans.first
-        // Full rows: 9 cards = 3 columns × 3 rows (2 columns in a narrow window)
+        // Axes: percentages always 0–100 %; rates and power follow their usual peaks (a round number, not the one-off spike)
+        let cpuTop = min(chartCeiling(stats.cpuHistory, floor: 0.2), 1)
+        let gpuTop = min(chartCeiling(stats.gpuHistory, floor: 0.2), 1)
+        let diskTop = chartCeiling(stats.readHistory + stats.writeHistory, floor: 1_000_000)
+        let netTop = chartCeiling(stats.downHistory + stats.upHistory, floor: 100_000)
+        let powerTop = chartCeiling(stats.powerHistory, floor: 10)
+        let tempRange = temperatureRange(stats.tempHistory)
+        let fanLow = fan?.minRPM ?? 0
+        let fanRange = fanLow...max(fan?.maxRPM ?? 1, fanLow + 1)
+        // Full rows, grouped by theme: processing · heat and power · storage and network (2 columns in a narrow window)
         let cols = Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .top), count: contentWidth >= 640 ? 3 : 2)
         let die = stats.sensors.filter { $0.name.contains("tdie") }.map(\.value)
         return LazyVGrid(columns: cols, spacing: 10) {
-            LiveCard(title: "CPU", value: percent(cpu), caption: peakNote(stats.cpuHistory), detail: L("Usuario %@ · Sistema %@", percent(stats.cpuUser), percent(stats.cpuSystem)), tint: Theme.cpu, series: [(stats.cpuHistory, Theme.cpu)])
+            // Processing
+            LiveCard(title: "CPU", value: percent(cpu), caption: peakNote(stats.cpuHistory), detail: L("Usuario %@ · Sistema %@", percent(stats.cpuUser), percent(stats.cpuSystem)), tint: Theme.cpu,
+                     series: [(stats.cpuHistory, Theme.cpu)], range: 0...cpuTop, rangeNote: L("máx. %@", percent(cpuTop)))
             LiveCard(title: L("Memoria"), value: percent(ram), caption: L("%@ en uso", formatBytes(stats.ram.app + stats.ram.wired + stats.ram.compressed, memory: true)), detail: L("Swap %@ · Presión %@", formatBytes(stats.ram.swapUsed, memory: true), stats.ram.pressure >= 4 ? L("Crítica") : stats.ram.pressure >= 2 ? L("Aviso") : L("Normal")), tint: Theme.ram, series: [(stats.ramHistory, Theme.ram)])
-            LiveCard(title: "GPU", value: percent(gpu), caption: peakNote(stats.gpuHistory), detail: L("Render %@ · %@", percent(stats.gpuDetail.renderer), formatBytes(stats.gpuDetail.memory, memory: true)), tint: Theme.gpu, series: [(stats.gpuHistory, Theme.gpu)])
-            LiveCard(title: L("Disco"), value: percent(ssd), caption: L("%@ libres", formatBytes(stats.disk.free)), detail: "↓ \(formatRate(stats.disk.readRate)) · ↑ \(formatRate(stats.disk.writeRate))", tint: Theme.disk,
-                     series: [(stats.writeHistory, Theme.temp), (stats.readHistory, Theme.cpu)], maxValue: peak)
-            LiveCard(title: L("Temperatura"), value: degrees(stats.reading.cpuTemp), caption: "CPU \(degrees(stats.reading.coreTemp)) · GPU \(degrees(stats.reading.gpuTemp))", detail: L("SSD %@ · Máx. %@", degrees(stats.reading.ssdTemp), degrees(die.max())), tint: Theme.temp)
+            LiveCard(title: "GPU", value: percent(gpu), caption: peakNote(stats.gpuHistory), detail: L("Render %@ · %@", percent(stats.gpuDetail.renderer), formatBytes(stats.gpuDetail.memory, memory: true)), tint: Theme.gpu,
+                     series: [(stats.gpuHistory, Theme.gpu)], range: 0...gpuTop, rangeNote: L("máx. %@", percent(gpuTop)))
+            // Heat and power
+            LiveCard(title: L("Temperatura"), value: degrees(stats.reading.cpuTemp), caption: "CPU \(degrees(stats.reading.coreTemp)) · GPU \(degrees(stats.reading.gpuTemp))", detail: L("SSD %@ · Máx. %@", degrees(stats.reading.ssdTemp), degrees(die.max())), tint: Theme.temp,
+                     series: [(stats.tempHistory, Theme.temp)], range: tempRange, rangeNote: "\(Int(tempRange.lowerBound))°–\(Int(tempRange.upperBound))°")
+            LiveCard(title: L("Ventilador"), value: fan.map { "\(Int($0.rpm.rounded()))" } ?? "—", caption: fan.map { $0.manual ? L("RPM · manual") : L("RPM · automático") } ?? L("Sin ventilador"), detail: fan.map { L("Rango %@–%@", String(Int($0.minRPM)), String(Int($0.maxRPM))) }, tint: Theme.cpu,
+                     series: [(stats.fanHistory, Theme.cpu)], range: fanRange)
             LiveCard(title: L("Consumo"), value: stats.reading.power.map { String(format: "%.1f W", $0) } ?? "—", caption: L("Promedio %@ W", String(format: "%.1f", stats.powerAvg)), detail: L("Pico %@ W", String(format: "%.1f", stats.powerPeak)), tint: Theme.power,
-                     series: [(stats.powerHistory, Theme.power)], maxValue: max(stats.powerHistory.max() ?? 10, 10))
-            LiveCard(title: L("Energía hoy"), value: formatEnergy(stats.energyToday), caption: L("≈ %@ kWh al mes", String(format: "%.1f", stats.powerAvg * 24 * 30 / 1000)), detail: L("Esta sesión %@", formatEnergy(stats.energySession)), tint: Theme.power)
+                     series: [(stats.powerHistory, Theme.power)], range: 0...powerTop, rangeNote: L("máx. %@", String(format: "%.0f W", powerTop)))
+            // Storage and network
+            LiveCard(title: L("Disco"), value: percent(ssd), caption: L("%@ libres", formatBytes(stats.disk.free)), detail: "↓ \(formatRate(stats.disk.readRate)) · ↑ \(formatRate(stats.disk.writeRate))", tint: Theme.disk,
+                     series: [(stats.writeHistory, Theme.temp), (stats.readHistory, Theme.cpu)], range: 0...diskTop, rangeNote: L("máx. %@", formatRate(diskTop)))
             LiveCard(title: L("Red"), value: "↓ \(formatRate(stats.net.downRate))", caption: "↑ \(formatRate(stats.net.upRate))",
                      detail: L("Sesión ↓ %@ · ↑ %@", formatBytes(stats.net.sessionDown), formatBytes(stats.net.sessionUp)), tint: Theme.accent,
-                     series: [(stats.downHistory, Theme.accent), (stats.upHistory, Theme.temp)], maxValue: max((stats.downHistory + stats.upHistory).max() ?? 1, 1))
-            LiveCard(title: L("Ventilador"), value: fan.map { "\(Int($0.rpm.rounded()))" } ?? "—", caption: fan.map { $0.manual ? L("RPM · manual") : L("RPM · automático") } ?? L("Sin ventilador"), detail: fan.map { L("Rango %@–%@", String(Int($0.minRPM)), String(Int($0.maxRPM))) }, tint: Theme.cpu)
+                     series: [(stats.downHistory, Theme.accent), (stats.upHistory, Theme.temp)], range: 0...netTop, rangeNote: L("máx. %@", formatRate(netTop)))
+            LiveCard(title: L("Energía hoy"), value: formatEnergy(stats.energyToday), caption: L("≈ %@ kWh al mes", String(format: "%.1f", stats.powerAvg * 24 * 30 / 1000)), detail: L("Esta sesión %@", formatEnergy(stats.energySession)), tint: Theme.power, symbol: "bolt.fill")
         }
     }
 
