@@ -24,6 +24,10 @@ enum Snapshot {
                 ("apagar", "shutdown -h now"),
                 ("tubería", "echo hola | sh"),
                 ("simctl shutdown", "xcrun simctl shutdown all"),
+                ("ollama en segundo plano", "nohup ollama serve >/dev/null 2>&1 &"),
+                ("salida a /dev/null", "launchctl start actions.runner.demo >/dev/null 2>&1"),
+                ("escribe en un disco", "echo x > /dev/disk2"),
+                ("escribe en /dev/null2", "echo x >/dev/null2"),
             ]
             for (name, cmd) in cases {
                 let json = #"{"name":"t","description":"d","keep":[],"open":[],"urls":[],"keepAwake":false,"muteSound":false,"runOnStart":"\#(cmd)","runOnLeave":"","note":""}"#

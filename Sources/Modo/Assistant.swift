@@ -417,7 +417,7 @@ final class AssistantStore {
             (#"\b(mkfs|fdisk)\b|\bdiskutil\s+(erase|reformat|partition|secure)"#, L("toca los discos")),
             (#"\bdd\s+if="#, L("usa dd")),
             (#"\b(reboot|halt)\b|(^|[;&|]\s*)shutdown\b"#, L("apaga o reinicia el Mac")),
-            (#">\s*/dev/|\bchmod\s+-R|\bchown\b"#, L("cambia permisos o dispositivos")),
+            (#">\s*/dev/(?!null\b)|\bchmod\s+-R|\bchown\b"#, L("cambia permisos o dispositivos")),     // /dev/null is harmless: it is how background commands drop their output
             (#"\.(zshrc|zprofile|bashrc|bash_profile)\b"#, L("toca archivos de arranque del shell")),
         ]
         for (pattern, why) in rules where command.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil { return why }
