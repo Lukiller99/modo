@@ -233,6 +233,45 @@ final class StatsStore {
         }
     }
 
+    /// Solo para las capturas del README: una escena de ejemplo tranquila y coherente. Rellena un minuto de historial con curvas
+    /// suaves y pone en las tarjetas las mismas cifras con las que terminan esas curvas (el Mac real puede estar bajo carga
+    /// justo al hacer la captura, y las líneas saldrían planas). No toca nada del Mac ni se guarda.
+    func seedDemoHistory() {
+        let n = Self.historyLength
+        func wave(_ end: Double, amp: Double, phase: Double, spiky: Bool = false, range: ClosedRange<Double>) -> [Double] {
+            var out: [Double] = (0..<n).map { i in
+                let t = Double(i)
+                var w = 0.6 * sin(t / 6.5 + phase) + 0.3 * sin(t / 2.4 + phase * 2) + 0.1 * sin(t * 1.3 + phase * 3)
+                if spiky { w = max(w, -0.2) * 1.4 }
+                return end + amp * w
+            }
+            let gap = end - out[n - 1]                                           // el final cae justo en `end`
+            for k in 0..<10 { out[n - 1 - k] += gap * (1 - Double(k) / 10) }
+            return out.map { min(max($0, range.lowerBound), range.upperBound) }
+        }
+        cpuHistory = wave(0.27, amp: 0.16, phase: 0.4, range: 0.02...0.95)
+        gpuHistory = wave(0.22, amp: 0.14, phase: 2.1, range: 0.01...0.95)
+        ramHistory = wave(reading.ram ?? 0.62, amp: 0.012, phase: 1.2, range: 0.05...0.99)
+        powerHistory = wave(15.2, amp: 4.5, phase: 3.3, range: 5...60)
+        readHistory = wave(6_000_000, amp: 5_000_000, phase: 0.9, spiky: true, range: 50_000...60_000_000)
+        writeHistory = wave(3_000_000, amp: 2_500_000, phase: 4.2, spiky: true, range: 50_000...60_000_000)
+        downHistory = wave(1_800_000, amp: 1_500_000, phase: 5.0, spiky: true, range: 20_000...20_000_000)
+        upHistory = wave(160_000, amp: 120_000, phase: 2.7, spiky: true, range: 5_000...2_000_000)
+        // Cifras de las tarjetas = el último punto de cada curva
+        reading.cpu = cpuHistory[n - 1]; reading.gpu = gpuHistory[n - 1]; reading.power = powerHistory[n - 1]
+        reading.cpuTemp = 54; reading.coreTemp = 55; reading.gpuTemp = 52; reading.ssdTemp = 47
+        cpuUser = reading.cpu! * 0.72; cpuSystem = reading.cpu! * 0.28
+        gpuDetail.renderer = reading.gpu!; gpuDetail.tiler = reading.gpu! * 0.4
+        disk.readRate = readHistory[n - 1]; disk.writeRate = writeHistory[n - 1]
+        net.downRate = downHistory[n - 1]; net.upRate = upHistory[n - 1]
+        net.sessionDown = downHistory.reduce(0, +); net.sessionUp = upHistory.reduce(0, +)
+        powerAvg = powerHistory.reduce(0, +) / Double(n); powerPeak = powerHistory.max() ?? 0
+        energyToday = 184; energySession = 6
+        fans = fans.map { var f = $0; f.rpm = 1180; f.manual = false; return f }
+        sensors = sensors.map { $0.name.contains("tdie") ? SensorReading(name: $0.name, value: min($0.value, 61)) : $0 }
+        cores = cores.enumerated().map { i, _ in [0.38, 0.30, 0.18, 0.12, 0.10, 0.08, 0.34, 0.27, 0.05, 0.04, 0.12, 0.09][i % 12] }
+    }
+
     private func push(_ array: inout [Double], _ value: Double) {
         array.append(value)
         if array.count > Self.historyLength { array.removeFirst(array.count - Self.historyLength) }

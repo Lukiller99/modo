@@ -2,52 +2,81 @@
 
 **English** · [Español](README.es.md)
 
-Switch your Mac between **modes** (work, games, study…): close what you don't need, open what you do, and free up memory. It lives in the menu bar, with a system monitor, temperatures, fan control, disk cleaning and an optional AI assistant that helps you create modes.
+### Your Mac, ready for whatever comes next. In one click.
 
-Free and open source. If it's useful and you'd like to buy me a coffee, the link is at the bottom ☕
+Working, gaming, studying, on a video call? **Modo** lives in your menu bar and sets your Mac up for it: it closes what you don't need, opens what you do and frees up memory. Then it watches your Mac's health in real time, and lets you **draw your own fan curve** so it's as quiet or as cool as you want.
+
+**[⬇️ Download Modo](../../releases/latest)** · Free · Open source · No accounts, no tracking
 
 ![Dashboard](docs/screenshots/en/dashboard.png)
 
-> **Language:** the app shows itself in English or Spanish automatically, following your Mac's language (any language other than Spanish gets English). Pull requests for more translations are welcome.
+---
 
-## What it does
+## ⚡ One click, one Mac set up for the moment
 
-- **Modes:** a mode is a list of apps to keep, apps and web pages to open, optional commands to run when you enter or leave, and whether the Mac stays awake or mutes its sound. Before applying one, Modo shows what it is about to close and only acts if you confirm.
-- **Stop and reopen:** one button puts the Mac back the way it was and reopens the apps that were closed.
-- **Menu bar widgets:** CPU, RAM, GPU, disk, network speed, temperatures and power draw, each with its own panel. Turn them on, reorder them or remove them. You can change the layout, spacing, numbers' color (one for all, or one per widget), font and size.
-- **Fan:** *Automatic*, or your own *Curve*: drag five points on a graph to choose how fast the fan spins at each temperature (with quick presets; for safety, the fan goes to maximum if the hottest point of the chip reaches 100°).
-- **Disk cleaning:** caches, Trash and leftovers of deleted apps; anything that isn't a cache is only reported. The Disk panel shows where the space goes, using the same categories as Settings → Storage (approximate: macOS uses its own index and Modo adds up folders).
-- **Quit heavy processes:** in the RAM panel, tap a process to get **Quit** and **Force**. It closes the app that owns the process, not a fragment; it won't let you close macOS processes, other users' processes, Finder, Modo or Claude. The CPU list is read-only.
-- **AI assistant (optional):** describe a mode and it prepares a draft, or edit and get suggestions for one you already have. See below.
-- **Control panel:** dashboard with live cards and the details of your Mac, modes, appearance and permissions. ⌘1…⌘7 switch sections and ⌘N creates a mode.
+Your Mac needs different things at different times. For calls you want almost everything closed. To code, your editor and Docker. To play, all the memory free. A **mode** is that setup, saved with a name.
+
+- **Switch from the menu bar** and Modo closes the apps you don't need and opens the ones you do, plus the web pages you want.
+- **Nothing happens by surprise:** before applying a mode, Modo shows you what it is about to close and waits for your OK.
+- **Back to normal in one tap:** *Stop and reopen* puts your Mac the way it was and reopens what was closed.
+- **Keep it awake, mute it, run your own commands** when you enter or leave a mode.
+
+![Mode editor](docs/screenshots/en/mode-editor.png)
+
+## 🌀 Draw your own fan curve
+
+Quiet while you work, cool while you play. Instead of a "cooler, louder" switch, **you decide how fast the fan spins at each temperature**:
+
+- **Drag five points** on a graph and you're done. A marker shows where your Mac is right now.
+- **One-tap presets:** *Quiet*, *Balanced* and *Cool*.
+- **Automatic when it's cool:** below the first point, your Mac runs the fan by itself. The curve only steps in when things heat up.
+- **Safety built in:** if the hottest point of the chip gets too hot, the fan goes to full speed no matter what the curve says.
+
+<p align="center"><img src="docs/screenshots/en/fan-curve.png" alt="Fan curve" width="380"></p>
+
+## 📊 Your Mac's pulse, always in the menu bar
+
+CPU, memory, graphics, disk, network speed, temperature and power draw, each one a tiny widget with its own panel when you click it. Turn on only what you want, put them in any order and **make them yours**: colors, fonts, sizes and spacing, one style for all or one per widget.
+
+![Menu bar styles](docs/screenshots/en/menubar-styles.png)
 
 | | |
 |---|---|
 | ![Widgets](docs/screenshots/en/widgets.png) | ![Appearance](docs/screenshots/en/appearance.png) |
 
-The menu bar with different styles (color, font and size):
+The **dashboard** brings it all together: live cards, details about your Mac and your modes in one place. ⌘1…⌘7 jump between sections and ⌘N creates a mode.
 
-![Menu bar styles](docs/screenshots/en/menubar-styles.png)
+## 🤖 An assistant that builds your modes (optional)
 
-## Modes: what are they for?
+Don't feel like setting everything up by hand? Tell Modo what you need, *"a mode to record video"*, and it prepares a draft for you. Or press **Ideas** and let it suggest modes based on the apps you already have.
 
-Your Mac needs different things at different times: for video calls you want almost everything closed, to code you want your editor and Docker, to play you want all the memory free. A **mode** is that setup saved with a name. Switch from the menu bar and Modo closes what you don't need, opens what you do and, when you're done, **Stop and reopen** puts everything back.
+| 1. Describe it, or ask for ideas | 2. Review the draft |
+|---|---|
+| ![Assistant: request and ideas](docs/screenshots/en/assistant-ideas.png) | ![Draft prepared by the assistant](docs/screenshots/en/assistant-draft.png) |
 
-In the editor you choose what **stays open** (everything else is closed), what **gets opened**, web pages to open, and options such as keeping the Mac awake or muting the sound:
+The assistant only **proposes**: nothing is saved or applied until you press **Save**. It works with your **Claude** or **ChatGPT** subscription, with your own API key, or with a **local model** where nothing leaves your Mac.
 
-![Mode editor](docs/screenshots/en/mode-editor.png)
+## 🧹 And a few more things you'll like
 
-Before applying a mode, Modo shows what it is about to close and only acts if you confirm.
+- **Free up disk space:** clean caches, the Trash and leftovers of deleted apps. Anything that isn't a cache is only reported, never touched. The Disk panel shows where your space goes.
+- **Quit heavy apps in a tap:** open the RAM panel, tap what's eating your memory and choose **Quit** or **Force**.
+- **In your language:** English or Spanish, automatically, following your Mac.
+
+## Made to stay out of your way
+
+- **Free and open source** (MIT).
+- **Private:** no accounts, no telemetry, no automatic updates. Everything happens on your Mac. The only thing that goes online is what the assistant needs, if you turn it on, and only when you press its buttons.
+- **Light:** a small menu bar app that waits quietly until you need it.
+
+---
 
 ## Install
 
-1. Download `Modo-x.y.dmg` from [Releases](../../releases).
-2. Open the `.dmg` and drag **Modo** to **Applications**.
+1. Download the latest `Modo-x.y.dmg` from [Releases](../../releases/latest).
+2. Open it and drag **Modo** to **Applications**.
 3. Open it: a bolt appears in the menu bar. The first time, it walks you through the permissions.
 
 Requires **macOS 15 or later** and an **Apple Silicon** Mac.
-
-> **Status:** made and tested by one person, on an M-series Mac mini. Temperatures and the fan use internal macOS interfaces that Apple doesn't document: on other machines, or after a macOS update, some readings may not show up or stop working. Use it with that in mind, and open an *issue* if something fails.
 
 ## Permissions (all optional, depending on what you use)
 
@@ -55,99 +84,38 @@ Requires **macOS 15 or later** and an **Apple Silicon** Mac.
 |---|---|
 | Automation | Closing and opening apps when you switch modes |
 | Full Disk Access | Emptying the Trash and cleaning leftovers of deleted apps |
-| Fan control | Changing the fan speed (asks for your password **once**) |
+| Fan control | Using the fan curve (asks for your password **once**) |
 
-### What fan control installs (and how to remove it)
+Fan control installs a tiny helper that can only do two things: hand the fan back to your Mac, or set a speed within the range the fan itself reports. You can remove it any time from the Permissions panel. Reading CPU, memory, graphics, disk, network and temperatures needs no permission.
 
-Changing the fan speed requires administrator rights. If you press **Activate** in Permissions (it asks for your password **once**), Modo installs:
+## Good to know
 
-- `/usr/local/libexec/modo-fan`: a copy of its own program, owned by root, so nobody without permission can change what runs as administrator.
-- `/etc/sudoers.d/modo-fan`: a rule that lets **your user** run **only that command** without a password. The file is validated with `visudo` before it is installed.
-
-That command can only do two things: go back to *Automatic*, or set a speed **within the range the fan itself reports** (if you ask for another, it refuses). If you don't activate it, Modo asks for your password every time you change the speed. It is removed with the **Deactivate** button in the Permissions panel, which deletes both files. You can read the code in `Sources/Modo/Fans.swift`.
-
-Reading CPU, RAM, GPU, disk, network and temperatures needs no permission.
-
-## AI assistant (optional)
-
-In the control panel → **Assistant** you describe what you want («a mode to record video») and Modo prepares a **draft** that you review in the editor. You can also pick an existing mode and ask for a change or **Suggest improvements**, or press **Ideas** to have it propose new modes based on your installed apps. **Nothing is saved or applied until you press Save.**
-
-**1. Describe it** in your own words, or press **Ideas** to get suggestions based on the apps you have:
-
-![Assistant: request and ideas](docs/screenshots/en/assistant-ideas.png)
-
-**2. Review the draft.** The assistant fills in the editor and tells you what it decided. Change whatever you like; nothing is saved until you press **Save**:
-
-![Draft prepared by the assistant](docs/screenshots/en/assistant-draft.png)
-
-Choose what it thinks with:
-
-| Option | How it connects |
-|---|---|
-| Claude (subscription) | Uses the `claude` command from Claude Code, which already has your session. It is called **without tools**: it only returns text. |
-| ChatGPT (subscription) | Uses the `codex` command (Codex CLI) in read-only mode. |
-| Claude (API) / GPT (API) | With your API key, stored in the **macOS Keychain** (never in a file). Pay per use. |
-| Local model | Uses your Ollama at `127.0.0.1`. Nothing leaves your Mac. |
-
-**What is sent:** your request, the names of installed apps, the names of the launchd services Modo can see (so it can write `launchctl start …` correctly) and the names of your modes. Nothing else: no files, no content of your apps, no username. With the local option nothing leaves the Mac.
-
-**What it can and can't do:** the assistant only proposes. Apps that don't exist are discarded. It can fill in the optional Terminal commands of «On enter / On leave» (for example `launchctl start …` to bring a service up), but **they only run if you press Save**, and they appear in the editor for you to read. As a basic safety net, Modo discards commands that use `sudo`, `rm -r`/`-f`, download from the internet, touch disks, shut down or restart the Mac, or start a service that doesn't exist. That filter is not a guarantee: it is a language model and can be wrong or too bold, so always read the draft (and its note) before saving.
-
-> Tested with Claude via subscription. Codex, the Claude and OpenAI APIs and Ollama are implemented but barely used in practice; if one fails, the error is shown on screen and you can open an *issue*.
-
-## Privacy
-
-- **No telemetry, no accounts, no automatic updates.** The only thing Modo sends to the internet is what the assistant uses, if you turn it on (above), and only when you press its buttons.
-- Everything else (monitor, modes, cleaning, disk) happens on your Mac.
-- Its data lives in `~/Library/Application Support/Modo`.
-
-## Your modes
-
-Create and edit modes from the app (control panel → Modes). They are saved in:
-
-```
-~/Library/Application Support/Modo/profiles/custom/
-```
-
-Apps that are **never** closed (besides Finder and Modo, which always stay) go in `~/Library/Application Support/Modo/keep.txt`, one per line.
-
-The editor has an **Advanced** section with two fields, *On enter* and *On leave*, to run your own Terminal commands. Each command goes on its own row: add one with **Add command** and remove it with the **x** (for example `xcrun simctl shutdown all`, then `ollama stop llama3.2` on the next row).
-
-A mode can also be written by hand:
-
-```zsh
-DESC="Study: only what's needed"
-OPEN=("Notes" "Safari")
-KEEP=("Spotify")          # apps this mode doesn't close
-SERVICES_OFF=()           # launchd services to switch off
-KEEP_AWAKE=1
-```
-
-From the terminal: `Modo.app/Contents/Resources/engine/modo list`, `modo <mode> --dry-run`, `modo stop`.
-
-> ⚠️ Closing apps can lose unsaved work. Modo asks apps to quit normally and only forces them if you ask (`--hard`). Always check the list it shows before confirming.
+- **Made by one person** and tested on an M-series Mac mini. Temperatures and the fan rely on parts of macOS that Apple doesn't document, so on other Macs, or after a macOS update, some readings may not show up. If something fails, open an *issue*.
+- **Closing apps can lose unsaved work.** Modo asks apps to quit normally and only forces them if you ask. Always check the list it shows before confirming.
+- **The assistant is an AI and can be wrong.** It sends only your request and the names of your apps, services and modes, never files or content. It filters risky commands (like `sudo` or deleting files) and nothing runs until you press Save, but read the draft before saving.
+- Tested with Claude via subscription; the other options are implemented but barely used in practice.
 
 ## Uninstall
 
 1. In Modo: Permissions → **Deactivate** (removes the fan helper) and General → turn off start at login.
 2. Drag `Modo.app` to the Trash.
-3. Optional: delete `~/Library/Application Support/Modo`.
+3. Optional: delete `~/Library/Application Support/Modo` (your modes and settings).
 
-## Build from source
+## For developers
 
 ```bash
 ./build-app.sh     # Modo.app
 ./make-dmg.sh      # Modo-x.y.dmg
 ```
 
-You need Xcode (or the Command Line Tools) with Swift 6. To publish a `.dmg` that anyone can open without warnings you need a *Developer ID Application* certificate and notarization; the steps are at the top of `make-dmg.sh`.
+You need Xcode (or the Command Line Tools) with Swift 6. The steps to sign and notarize a `.dmg` are at the top of `make-dmg.sh`. Pull requests are welcome, including translations. To report a security problem, see [SECURITY.md](SECURITY.md).
 
 ## Disclaimers
 
 - Modo is **not affiliated** with Apple, Anthropic or OpenAI. The names are used only to describe what it can connect to.
 - The software is provided **as is**, without warranty (see [LICENSE](LICENSE)). Closing apps, forcing processes and moving the fan are real actions on your Mac.
 
-## Support the project
+## Support the project ☕
 
 Modo is free. If it saves you time and you'd like to buy me a coffee: **[ko-fi.com/andersonlucero](https://ko-fi.com/andersonlucero)**
 

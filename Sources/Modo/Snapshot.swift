@@ -34,7 +34,7 @@ enum Snapshot {
             return
         }
 
-        func shot<V: View>(_ name: String, _ view: V, wait: Double = 0.7) async {
+        func shot<V: View>(_ name: String, _ view: V, wait: Double = 0.7, scale: CGFloat = 1) async {
             let host = NSHostingView(rootView: view.background(Color(nsColor: .windowBackgroundColor)).tint(Theme.accent))
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 600), styleMask: [.borderless], backing: .buffered, defer: false)
             window.contentView = host
@@ -48,7 +48,10 @@ enum Snapshot {
             window.setContentSize(size)
             host.frame = NSRect(origin: .zero, size: size)
             host.layoutSubtreeIfNeeded()
-            if let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
+            let rep = scale == 1 ? host.bitmapImageRepForCachingDisplay(in: host.bounds)
+                : NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(host.bounds.width * scale), pixelsHigh: Int(host.bounds.height * scale), bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)
+            if let rep {
+                rep.size = host.bounds.size          // con escala 2: el doble de píxeles para el mismo tamaño
                 host.cacheDisplay(in: host.bounds, to: rep)
                 if let png = rep.representation(using: .png, properties: [:]) { try? png.write(to: URL(fileURLWithPath: "\(dir)/\(name).png")) }
             }
@@ -63,6 +66,15 @@ enum Snapshot {
         if ProcessInfo.processInfo.environment["MODO_SNAPSHOT_FAN"] != nil {
             FanProfiles.shared.previewForSnapshot()
             await shot("fan-curva", WidgetPopoverView(kind: .temp, store: store, stats: stats), wait: 1.5)
+            await shot("fan-curva-2x", WidgetPopoverView(kind: .temp, store: store, stats: stats), wait: 1.5, scale: 2)     // doble resolución (para el README)
+            fflush(stdout); NSApp.terminate(nil)
+            return
+        }
+        // MODO_SNAPSHOT_DASH=1 → solo el Dashboard del README, con las gráficas llenas (un minuto de historial de ejemplo)
+        if ProcessInfo.processInfo.environment["MODO_SNAPSHOT_DASH"] != nil {
+            for _ in 0..<3 { stats.refresh(); try? await Task.sleep(for: .milliseconds(800)) }
+            stats.seedDemoHistory()
+            await shot("dashboard-full", PanelView(store: store, stats: stats, state: { let s = PanelState(); s.section = .dashboard; return s }()).frame(width: 1120, height: 1500), wait: 1.5, scale: 1)
             fflush(stdout); NSApp.terminate(nil)
             return
         }

@@ -387,7 +387,7 @@ final class FanProfiles {
 
     /// Solo para las capturas de desarrollo: muestra la curva como activa sin guardar nada ni mover el ventilador
     func previewForSnapshot() {
-        active = .curva; engaged = true; targetRPM = 2800
+        active = .curva; engaged = true; targetRPM = nil      // sin objetivo inventado: el botón enseña las RPM reales
     }
 
     /// Cualquier otro botón del ventilador apaga la curva
