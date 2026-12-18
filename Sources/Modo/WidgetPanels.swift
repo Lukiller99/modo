@@ -107,16 +107,17 @@ struct HistoryChart: View {
     var body: some View {
         Canvas { ctx, size in
             let pad: CGFloat = 5                                            // room so the line and the dot aren't cut off
+            let band: CGFloat = note == nil ? 0 : 13                        // own strip for the note: the curve never goes behind it
             let step = (size.width - pad) / CGFloat(StatsStore.historyLength - 1)
             let span = max(range.upperBound - range.lowerBound, 0.0001)
             let peak = series.flatMap(\.values).max() ?? range.upperBound
             let over = (peak - range.lowerBound) / span > 1.0001
             let head = over ? 0.22 : 0.0                                    // extra height reserved for spikes above the scale
-            let usable = size.height - pad * 2
+            let usable = size.height - pad * 2 - band
             func y(_ v: Double) -> CGFloat {
                 let x = (v - range.lowerBound) / span
                 let f = x <= 1 ? max(x, 0) : 1 + head * (1 - 1 / x)         // above the scale: compressed, never above 1 + head
-                return pad + usable * (1 - CGFloat(f / (1 + head)))
+                return pad + band + usable * (1 - CGFloat(f / (1 + head)))
             }
             let top = y(range.upperBound)
 
@@ -126,7 +127,7 @@ struct HistoryChart: View {
             }
             dashed(y(range.lowerBound + span / 2), 0.08)
             if over { dashed(top, 0.16) }
-            if let note { ctx.draw(Text(note).font(.system(size: 9)).monospacedDigit().foregroundColor(.secondary.opacity(0.75)), at: CGPoint(x: size.width - 10, y: top + 2), anchor: .topTrailing) }
+            if let note { ctx.draw(Text(note).font(.system(size: 9)).monospacedDigit().foregroundColor(.secondary.opacity(0.75)), at: CGPoint(x: size.width - 10, y: 2), anchor: .topTrailing) }
 
             for s in series where s.values.count > 1 {
                 let n = s.values.count
@@ -161,6 +162,14 @@ func chartCeiling(_ values: [Double], floor: Double) -> Double {
     let magnitude = pow(10, (log10(want)).rounded(.down))
     for m in [1.0, 2.0, 2.5, 5.0, 10.0] where m * magnitude >= want { return m * magnitude }
     return want
+}
+
+/// Axis for a fraction that barely moves (memory): a few points around what happened, at least 12 points tall, within 0–100 %
+func fractionRange(_ values: [Double]) -> ClosedRange<Double> {
+    guard let lo = values.min(), let hi = values.max() else { return 0...1 }
+    let mid = (lo + hi) / 2, half = max((hi - lo) / 2 + 0.02, 0.06)
+    let low = max(mid - half, 0), high = min(max(mid + half, low + 0.12), 1)
+    return (low * 100).rounded(.down) / 100...(high * 100).rounded(.up) / 100
 }
 
 /// Axis for temperatures: a few degrees around what happened, at least 12° tall
@@ -199,7 +208,7 @@ private struct HeroCard: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 14).padding(.top, 14).padding(.bottom, hasChart ? 8 : 14)
             if hasChart {
-                HistoryChart(series: series, range: range, note: rangeNote).frame(height: 62)
+                HistoryChart(series: series, range: range, note: rangeNote).frame(height: 104)
             }
         }
         .solidCard(radius: 16, wash: tint.opacity(0.09))
@@ -470,9 +479,11 @@ private struct RAMPanel: View {
         let r = stats.ram
         let used = r.app + r.wired + r.compressed
         let fraction = stats.reading.ram ?? 0
+        let ramRange = fractionRange(stats.ramHistory)
         PanelShell(title: "RAM", icon: "memorychip", tint: Theme.ram) {
             HeroCard(title: L("Memoria en uso"), value: percent(fraction), detail: L("%@ de %@", formatBytes(used, memory: true), formatBytes(r.total, memory: true)), tint: Theme.ram,
-                     chip: r.pressure >= 2 ? (L("Presión alta"), Theme.warn) : nil, note: L("libre %@", formatBytes(r.free, memory: true)), series: [(stats.ramHistory, Theme.ram)])
+                     chip: r.pressure >= 2 ? (L("Presión alta"), Theme.warn) : nil, note: L("libre %@", formatBytes(r.free, memory: true)),
+                     series: [(stats.ramHistory, Theme.ram)], range: ramRange, rangeNote: "\(percent(ramRange.lowerBound))–\(percent(ramRange.upperBound))")
             SegmentBar(parts: [(L("Apps"), r.app, Theme.cpu), (L("Cableada"), r.wired, Theme.temp), (L("Comprimida"), r.compressed, Theme.gpu), (L("Libre"), r.free, Color.secondary.opacity(0.5))], total: r.total)
             TileGrid {
                 Tile(icon: "waveform.path.ecg", value: pressureText, caption: L("Presión de memoria"), tint: r.pressure >= 2 ? Theme.warn : Theme.good)

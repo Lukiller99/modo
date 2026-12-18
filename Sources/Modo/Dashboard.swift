@@ -159,10 +159,10 @@ private struct LiveCard: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             Spacer(minLength: 0)
             if hasChart {
-                HistoryChart(series: series, range: range, note: rangeNote).frame(height: 52)
+                HistoryChart(series: series, range: range, note: rangeNote).frame(height: 62)
             }
         }
-        .frame(height: 152, alignment: .top)
+        .frame(height: 162, alignment: .top)
         .overlay(alignment: .bottomTrailing) {
             if let symbol, !hasChart { Image(systemName: symbol).font(.system(size: 40, weight: .light)).foregroundStyle(tint.opacity(0.16)).padding(14) }
         }
@@ -272,6 +272,7 @@ struct DashboardPane: View {
         let ssd = stats.reading.ssd ?? 0
         let fan = stats.fans.first
         // Axes: percentages always 0–100 %; rates and power follow their usual peaks (a round number, not the one-off spike)
+        let ramRange = fractionRange(stats.ramHistory)
         let cpuTop = min(chartCeiling(stats.cpuHistory, floor: 0.2), 1)
         let gpuTop = min(chartCeiling(stats.gpuHistory, floor: 0.2), 1)
         let diskTop = chartCeiling(stats.readHistory + stats.writeHistory, floor: 1_000_000)
@@ -287,7 +288,7 @@ struct DashboardPane: View {
             // Processing
             LiveCard(title: "CPU", value: percent(cpu), caption: peakNote(stats.cpuHistory), detail: L("Usuario %@ · Sistema %@", percent(stats.cpuUser), percent(stats.cpuSystem)), tint: Theme.cpu,
                      series: [(stats.cpuHistory, Theme.cpu)], range: 0...cpuTop, rangeNote: L("máx. %@", percent(cpuTop)))
-            LiveCard(title: L("Memoria"), value: percent(ram), caption: L("%@ en uso", formatBytes(stats.ram.app + stats.ram.wired + stats.ram.compressed, memory: true)), detail: L("Swap %@ · Presión %@", formatBytes(stats.ram.swapUsed, memory: true), stats.ram.pressure >= 4 ? L("Crítica") : stats.ram.pressure >= 2 ? L("Aviso") : L("Normal")), tint: Theme.ram, series: [(stats.ramHistory, Theme.ram)])
+            LiveCard(title: L("Memoria"), value: percent(ram), caption: L("%@ en uso", formatBytes(stats.ram.app + stats.ram.wired + stats.ram.compressed, memory: true)), detail: L("Swap %@ · Presión %@", formatBytes(stats.ram.swapUsed, memory: true), stats.ram.pressure >= 4 ? L("Crítica") : stats.ram.pressure >= 2 ? L("Aviso") : L("Normal")), tint: Theme.ram, series: [(stats.ramHistory, Theme.ram)], range: ramRange, rangeNote: "\(percent(ramRange.lowerBound))–\(percent(ramRange.upperBound))")
             LiveCard(title: "GPU", value: percent(gpu), caption: peakNote(stats.gpuHistory), detail: L("Render %@ · %@", percent(stats.gpuDetail.renderer), formatBytes(stats.gpuDetail.memory, memory: true)), tint: Theme.gpu,
                      series: [(stats.gpuHistory, Theme.gpu)], range: 0...gpuTop, rangeNote: L("máx. %@", percent(gpuTop)))
             // Heat and power
