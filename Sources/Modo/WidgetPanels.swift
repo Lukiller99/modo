@@ -603,6 +603,14 @@ private struct FanCurveEditor: View {
 
     @State private var dragging: Int?
     private let leftInset: CGFloat = 42, rightInset: CGFloat = 8, topInset: CGFloat = 8, bottomInset: CGFloat = 20
+    /// Líneas de velocidad: del mínimo al máximo del ventilador, cada cuarto del rango
+    private static let levels = [0.0, 0.25, 0.5, 0.75, 1.0]
+
+    private func rpmLabel(_ level: Double) -> Int {
+        if level <= 0 { return Int(fan.minRPM) }
+        if level >= 1 { return Int(fan.maxRPM) }
+        return Int(((fan.minRPM + level * (fan.maxRPM - fan.minRPM)) / 100).rounded()) * 100
+    }
 
     var body: some View {
         let curve = profiles.curve
@@ -615,15 +623,15 @@ private struct FanCurveEditor: View {
                 Rectangle().fill(Theme.bad.opacity(0.10))
                     .frame(width: plot.maxX - x(FanProfiles.safetyTemp), height: plot.height)
                     .position(x: (x(FanProfiles.safetyTemp) + plot.maxX) / 2, y: plot.midY)
-                ForEach([0.0, 0.5, 1.0], id: \.self) { l in
+                ForEach(Self.levels, id: \.self) { l in
                     Path { p in p.move(to: CGPoint(x: plot.minX, y: y(l))); p.addLine(to: CGPoint(x: plot.maxX, y: y(l))) }
-                        .stroke(Color.primary.opacity(0.10), style: StrokeStyle(lineWidth: 1, dash: l == 0.5 ? [3, 3] : []))
+                        .stroke(Color.primary.opacity(0.10), style: StrokeStyle(lineWidth: 1, dash: l == 0 || l == 1 ? [] : [3, 3]))
+                    // Las RPM de cada línea (las de en medio, redondeadas a 100)
+                    Text(verbatim: "\(rpmLabel(l))").font(.caption2).foregroundStyle(.secondary).fixedSize().position(x: leftInset / 2 - 2, y: y(l))
                 }
                 ForEach(Array(stride(from: 40.0, through: 90.0, by: 10.0)), id: \.self) { t in
                     Text("\(Int(t))°").font(.caption2).foregroundStyle(.secondary).fixedSize().position(x: x(t), y: plot.maxY + 11)
                 }
-                Text(verbatim: "\(Int(fan.maxRPM))").font(.caption2).foregroundStyle(.secondary).fixedSize().position(x: leftInset / 2 - 2, y: y(1))
-                Text(verbatim: "\(Int(fan.minRPM))").font(.caption2).foregroundStyle(.secondary).fixedSize().position(x: leftInset / 2 - 2, y: y(0))
 
                 // Área y línea de la curva (plana a los lados)
                 let line = Path { p in
