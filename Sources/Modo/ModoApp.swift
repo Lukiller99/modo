@@ -26,6 +26,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private var lastStats = Date.distantPast
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // Una sola copia: si ya hay otra de Modo abierta, esta se cierra (dos copias duplicarían los widgets de la barra).
+        // Si arrancan a la vez, se queda la de número de proceso más bajo. Las capturas de desarrollo no cuentan.
+        if ProcessInfo.processInfo.environment["MODO_SNAPSHOT"] == nil, let id = Bundle.main.bundleIdentifier {
+            let me = ProcessInfo.processInfo.processIdentifier
+            if NSRunningApplication.runningApplications(withBundleIdentifier: id).contains(where: { $0.processIdentifier < me && !$0.isTerminated }) {
+                NSApp.terminate(nil)
+                return
+            }
+        }
         settings.apply()
         PanelController.shared.configure(store: store, stats: stats)
         PanelController.shared.onShow = { [weak self] in self?.closePopovers() }
