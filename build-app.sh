@@ -1,8 +1,8 @@
 #!/bin/zsh
-# Compila y empaqueta Modo.app (con el motor dentro: Contents/Resources/engine).
+# Builds and packages Modo.app (with the engine inside: Contents/Resources/engine).
 #
-# Firma, por orden:  $SIGN_IDENTITY  →  «Developer ID Application» (para publicar)  →  «Apple Development» (para ti)  →  ad-hoc.
-# Con «Developer ID Application» se usa el runtime reforzado, que Apple exige para notarizar.
+# Signing, in order:  $SIGN_IDENTITY  →  "Developer ID Application" (to publish)  →  "Apple Development" (for yourself)  →  ad-hoc.
+# With "Developer ID Application" the hardened runtime is used, which Apple requires for notarization.
 set -e
 cd "${0:A:h}"
 swift build -c release

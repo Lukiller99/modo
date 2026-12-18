@@ -1,7 +1,5 @@
 # Modo
 
-**English** · [Español](README.es.md)
-
 ### Your Mac, ready for whatever comes next. In one click.
 
 Working, gaming, studying, on a video call? **Modo** lives in your menu bar and sets your Mac up for it: it closes what you don't need, opens what you do and frees up memory. Then it watches your Mac's health in real time, and lets you **draw your own fan curve** so it's as quiet or as cool as you want.

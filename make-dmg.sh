@@ -1,12 +1,12 @@
 #!/bin/zsh
-# Crea Modo-<versión>.dmg listo para subir a GitHub Releases.
+# Builds Modo-<version>.dmg, ready to upload to GitHub Releases.
 #
-#   ./make-dmg.sh                          → .dmg firmado con lo que haya (para probar)
-#   NOTARY_PROFILE=modo-notary ./make-dmg.sh   → además lo notariza con Apple y le pega el sello (para publicar)
+#   ./make-dmg.sh                              → .dmg signed with whatever certificate is available (for testing)
+#   NOTARY_PROFILE=modo-notary ./make-dmg.sh   → also notarizes it with Apple and staples the ticket (for publishing)
 #
-# Para notarizar hace falta el certificado «Developer ID Application» y guardar tus credenciales UNA vez (tú, con tu contraseña):
-#   xcrun notarytool store-credentials "modo-notary" --apple-id "TU_APPLE_ID" --team-id "TU_TEAM_ID"
-# (te pide una contraseña específica de app, que se crea en account.apple.com → Inicio de sesión y seguridad)
+# Notarizing needs a "Developer ID Application" certificate and your credentials stored ONCE (you, with your own password):
+#   xcrun notarytool store-credentials "modo-notary" --apple-id "YOUR_APPLE_ID" --team-id "YOUR_TEAM_ID"
+# (it asks for an app-specific password, created at account.apple.com → Sign-In and Security)
 set -e
 cd "${0:A:h}"
 ./build-app.sh

@@ -1,7 +1,7 @@
-# GitHub muestra el botón «Sponsor» del repositorio con lo que haya aquí (sin «#»).
-# Puedes añadir más plataformas quitando el «#» de las otras líneas y poniendo tu usuario real.
+# GitHub shows the repository's "Sponsor" button with whatever is listed here (without the "#").
+# To add more platforms, remove the "#" from the other lines and put your real username.
 #
-# github: TU_USUARIO_DE_GITHUB        # GitHub Sponsors (requiere alta y verificación)
+# github: YOUR_GITHUB_USERNAME        # GitHub Sponsors (requires sign-up and verification)
 ko_fi: andersonlucero                  # https://ko-fi.com/andersonlucero
-# buy_me_a_coffee: TU_USUARIO         # https://buymeacoffee.com/TU_USUARIO
-# custom: ["https://www.paypal.me/TU_USUARIO"]
+# buy_me_a_coffee: YOUR_USERNAME      # https://buymeacoffee.com/YOUR_USERNAME
+# custom: ["https://www.paypal.me/YOUR_USERNAME"]

@@ -1,34 +1,34 @@
-name: Bug report / Reportar un fallo
-description: Something doesn't work as expected / Algo no funciona como debería
+name: Bug report
+description: Something doesn't work as expected
 labels: [bug]
 body:
   - type: markdown
     attributes:
       value: |
-        **Do not paste API keys, passwords, your Mac's serial number or personal data. / No pegues claves, contraseñas, el número de serie ni datos personales.**
+        **Do not paste API keys, passwords, your Mac's serial number or personal data.**
         Security problems: use the **Security** tab → *Report a vulnerability* instead.
   - type: textarea
     id: what
     attributes:
-      label: What happened? / ¿Qué pasó?
-      description: What did you expect and what happened instead? / ¿Qué esperabas y qué pasó?
+      label: What happened?
+      description: What did you expect and what happened instead?
     validations:
       required: true
   - type: textarea
     id: steps
     attributes:
-      label: Steps to reproduce / Pasos para reproducirlo
+      label: Steps to reproduce
   - type: input
     id: modo
     attributes:
-      label: Modo version / Versión de Modo
-      placeholder: "0.2"
+      label: Modo version
+      placeholder: "0.6"
     validations:
       required: true
   - type: input
     id: mac
     attributes:
-      label: Mac and macOS / Mac y macOS
+      label: Mac and macOS
       placeholder: "Mac mini M4, macOS 15.4"
     validations:
       required: true
