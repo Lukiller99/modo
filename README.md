@@ -109,7 +109,7 @@ Create and edit modes from the app (control panel → Modes). They are saved in:
 ~/Library/Application Support/Modo/profiles/custom/
 ```
 
-Apps that are **never** closed (besides Finder, Claude and Modo) go in `~/Library/Application Support/Modo/keep.txt`, one per line.
+Apps that are **never** closed (besides Finder and Modo, which always stay) go in `~/Library/Application Support/Modo/keep.txt`, one per line.
 
 The editor has an **Advanced** section with two fields, *On enter* and *On leave*, to run your own Terminal commands. Each command goes on its own row: add one with **Add command** and remove it with the **x** (for example `xcrun simctl shutdown all`, then `ollama stop llama3.2` on the next row).
 

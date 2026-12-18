@@ -109,7 +109,7 @@ Crea y edita modos desde la app (panel de control → Modos). Se guardan en:
 ~/Library/Application Support/Modo/profiles/custom/
 ```
 
-Las apps que **nunca** se cierran (además de Finder, Claude y Modo) van en `~/Library/Application Support/Modo/keep.txt`, una por línea.
+Las apps que **nunca** se cierran (además de Finder y Modo, que siempre se quedan) van en `~/Library/Application Support/Modo/keep.txt`, una por línea.
 
 En el editor hay una sección **Avanzado** con dos campos, *Al entrar* y *Al salir*, para ejecutar tus propios comandos de Terminal. Cada comando va en su propia fila: añade uno con **Añadir comando** y quítalo con la **x** (por ejemplo `xcrun simctl shutdown all`, y en la fila siguiente `ollama stop llama3.2`).
 

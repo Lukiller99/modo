@@ -317,7 +317,7 @@ final class AssistantStore {
         - Para arrancar o parar un servicio usa «launchctl start ETIQUETA» y «launchctl stop ETIQUETA» con una etiqueta EXACTA de esta lista: \(c.services.isEmpty ? "(no hay servicios)" : c.services.joined(separator: ", ")). Nunca uses «sudo».
         - Prohibido en los comandos: sudo, rm -r / rm -f, descargar y ejecutar (curl, wget), formatear o borrar discos, apagar o reiniciar el Mac. Se descartarán.
         - Escribe «description», «note» y cualquier texto dirigido a la persona en \(Lang.name).
-        - Finder, Claude y Modo siempre se quedan abiertos; no hace falta ponerlos.
+        - Finder y Modo siempre se quedan abiertos; no hace falta ponerlos. TODO lo demás se cierra, también Claude (la app): ponla en «keep» solo si la persona trabaja en ella y no quiere que se cierre.
         - Estos nombres ya existen, elige otro: \(c.existingModes.joined(separator: ", ")).
         - No inventes apps, servicios ni direcciones. Los comandos los revisa la persona antes de guardar.\(editing)
         """
@@ -442,7 +442,7 @@ final class AssistantStore {
         var notes: [String] = []
         let installed = Dictionary(uniqueKeysWithValues: context.apps.map { ($0.lowercased(), $0) })
         let already = Dictionary(uniqueKeysWithValues: context.extraApps.map { ($0.lowercased(), $0) })
-        let protected: Set<String> = ["finder", "claude", "modo"]
+        let protected: Set<String> = ["finder", "modo"]
         func apps(_ key: String, _ fallback: String) -> [String] {
             var out: [String] = []
             for name in list(key, fallback) where !protected.contains(name.lowercased()) {

@@ -89,7 +89,7 @@ struct ProfileEditor: View {
                         field(L("Nombre"), L("p. ej. diseno"), d.id).disabled(d.wrappedValue.defaultID != nil)
                         field(L("Descripción"), L("Para qué sirve este modo"), d.desc)
                     }
-                    group(L("Apps"), note: L("Todo lo demás se cierra, menos Finder, Claude y Modo.")) {
+                    group(L("Apps"), note: L("Todo lo demás se cierra, menos Finder y Modo.")) {
                         appField(L("Se quedan abiertas"), d.keep)
                         appField(L("Se abren"), d.open)
                         field(L("Direcciones que se abren"), L("https://… (separadas por comas)"), d.urls)

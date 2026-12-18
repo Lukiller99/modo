@@ -15,9 +15,9 @@ mkdir -p "$DATA" 2>/dev/null
 PROFILES="$ROOT/profiles"        # perfiles por defecto (normal, codemode, gamemode)
 CUSTOM="$DATA/profiles/custom"     # perfiles que crea el usuario (desde la app o a mano)
 
-# Apps que NUNCA se cierran: Finder, Claude (donde trabajas) y Modo. Cualquier otra app que quieras conservar va en keep.txt o en el perfil (KEEP).
-# Todo lo demás se cierra. Para conservar más apps, añádelas a keep.txt (una por línea).
-ALWAYS_KEEP=(com.apple.finder com.anthropic.claudefordesktop local.modo)
+# Apps que NUNCA se cierran: solo Finder y Modo. Todo lo demás (también Claude) se cierra, salvo lo que esté en la lista del modo (KEEP / OPEN) o en keep.txt.
+# Para conservar más apps en todos los modos, añádelas a keep.txt (una por línea).
+ALWAYS_KEEP=(com.apple.finder local.modo)
 KEEP_FILE="$DATA/keep.txt"
 [[ -f "$KEEP_FILE" || ! -f "$ROOT/keep.txt" ]] || cp "$ROOT/keep.txt" "$KEEP_FILE" 2>/dev/null   # plantilla la primera vez
 RESTORE_FILE="$DATA/.restore"   # apps que cerró modo; se reabren con `modo stop` / `modo restore`
