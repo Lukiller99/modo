@@ -122,8 +122,7 @@ final class StatsStore {
     private(set) var fans: [FanInfo] = []
     private(set) var powerHistory: [Double] = []
     let breakdown = DiskBreakdown()
-    @ObservationIgnored private var cpuKeys: [String]?      // claves del SMC de núcleos (se buscan una sola vez)
-    @ObservationIgnored private var gpuKeys: [String]?
+    @ObservationIgnored private var tempBusy = false          // hay una lectura de temperaturas en curso
     private(set) var powerAvg = 0.0          // vatios, desde que se abrió Modo
     private(set) var powerPeak = 0.0
     private(set) var energyToday = 0.0       // Wh (solo cuenta el tiempo que Modo estuvo abierto)
@@ -141,7 +140,7 @@ final class StatsStore {
 
     @ObservationIgnored private var lastCores: [[UInt64]] = []   // por núcleo: user, system, idle, nice
     @ObservationIgnored private var lastIO: (read: Double, write: Double, at: Date)?
-    @ObservationIgnored private let temperature = TemperatureReader()
+    @ObservationIgnored private let tempWorker = TempWorker()
     @ObservationIgnored private let smc = SMC()
     let coreGroups = CoreGroup.read()
 
@@ -381,23 +380,27 @@ final class StatsStore {
         return best.map { ($0.0, $0.1, Date()) }
     }
 
+    /// Las temperaturas tardan ~20 ms en leerse (sensores del sistema, uno por uno): en el hilo principal, que también dibuja
+    /// la pantalla, cada lectura era un tirón en la hélice. Se leen en un hilo aparte y se aplican cuando llegan, así que los
+    /// números pueden ir un segundo por detrás. El ventilador (rápido) sí se lee aquí.
     private func readTemperatures(_ r: inout Reading) {
-        let all = temperature.readAll()
-        sensors = all
         if let smc { let now = FanReader.read(smc); if now != fans { fans = now } }
-        let die = all.filter { $0.name.contains("tdie") }.map(\.value)
-        let nand = all.filter { $0.name.contains("NAND") }.map(\.value)
-        r.cpuTemp = die.isEmpty ? nil : die.reduce(0, +) / Double(die.count)
-        r.ssdTemp = nand.isEmpty ? nil : nand.reduce(0, +) / Double(nand.count)
-        if let smc {
-            if cpuKeys == nil { (cpuKeys, gpuKeys) = smc.temperatureKeys() }
-            func mean(_ keys: [String]) -> Double? {
-                let v = keys.compactMap { smc.readFloat($0) }.filter { $0 > 5 && $0 < 130 }
-                return v.isEmpty ? nil : v.reduce(0, +) / Double(v.count)
-            }
-            r.coreTemp = mean(cpuKeys ?? [])
-            r.gpuTemp = mean(gpuKeys ?? [])
+        r.cpuTemp = reading.cpuTemp; r.ssdTemp = reading.ssdTemp; r.coreTemp = reading.coreTemp; r.gpuTemp = reading.gpuTemp   // lo último que llegó
+        guard !tempBusy else { return }                       // si la lectura anterior no ha vuelto, no se pide otra
+        tempBusy = true
+        let all = PanelVisibility.shared.windowOpen, worker = tempWorker
+        Task.detached(priority: .utility) { [weak self] in
+            let snapshot = worker.read(all: all)
+            await self?.applyTemperatures(snapshot)
         }
+    }
+
+    private func applyTemperatures(_ t: TempSnapshot) {
+        tempBusy = false
+        if t.sensors != sensors { sensors = t.sensors }
+        var r = reading
+        r.cpuTemp = t.cpuTemp; r.ssdTemp = t.ssdTemp; r.coreTemp = t.coreTemp; r.gpuTemp = t.gpuTemp
+        if r != reading { reading = r }
     }
 
     // MARK: Procesos (se piden solo cuando un panel está abierto)
@@ -517,19 +520,77 @@ final class TemperatureReader {
         getFloat = unsafeBitCast(f, to: FloatF.self)
     }
 
-    /// Todos los sensores de temperatura (nombre, °C)
-    func readAll() -> [SensorReading] {
-        guard let client, let copyServices, let copyProp, let copyEvent, let getFloat,
-              let services = copyServices(client)?.takeRetainedValue() as [AnyObject]? else { return [] }
-        var result: [SensorReading] = []
-        for service in services {
+    /// Los sensores que responden y su nombre. La lista no cambia mientras el Mac está encendido, así que se pide una vez
+    /// (y se renueva de vez en cuando): pedirla y leer el nombre de cada sensor en cada lectura costaba ~40 ms en el hilo principal.
+    private var cached: [(service: AnyObject, name: String)] = []
+    private var cachedAt = Date.distantPast
+
+    private func rebuild() {
+        guard let client, let copyServices, let copyProp, let copyEvent,
+              let services = copyServices(client)?.takeRetainedValue() as [AnyObject]? else { return }
+        cached = services.compactMap { service in
             let name = (copyProp(service, "Product" as CFString)?.takeRetainedValue() as? String) ?? ""
-            guard !name.isEmpty, let event = copyEvent(service, 15, 0, 0)?.takeRetainedValue() else { continue }
+            guard !name.isEmpty, copyEvent(service, 15, 0, 0) != nil else { return nil }
+            return (service, name)
+        }
+        cachedAt = Date()
+    }
+
+    /// Los únicos sensores que usa la app fuera del Dashboard: núcleo del chip («tdie»), SSD («NAND») y batería.
+    /// Leer los ~60 sensores cada segundo bloqueaba ~40 ms el hilo que dibuja la pantalla (la hélice daba un tirón).
+    private static func isUsed(_ name: String) -> Bool {
+        name.contains("tdie") || name.contains("NAND") || name.localizedCaseInsensitiveContains("battery")
+    }
+
+    /// Temperaturas (nombre, °C). `all` = todos los sensores (solo el Dashboard enseña la lista completa); si no, solo los que se usan.
+    func readAll(all: Bool) -> [SensorReading] {
+        guard client != nil, let copyEvent, let getFloat else { return [] }
+        if cached.isEmpty || Date().timeIntervalSince(cachedAt) > 300 { rebuild() }
+        var result: [SensorReading] = []
+        for (service, name) in cached where all || Self.isUsed(name) {
+            guard let event = copyEvent(service, 15, 0, 0)?.takeRetainedValue() else { continue }
             let value = getFloat(event, 15 << 16)
             guard value > 0, value < 150 else { continue }
             result.append(SensorReading(name: name, value: value))
         }
         return result
+    }
+}
+
+/// Lo que lee el hilo aparte: sensores (nombre, °C) y las medias del chip
+struct TempSnapshot: Sendable {
+    var sensors: [SensorReading] = []
+    var cpuTemp: Double?     // media de los sensores «tdie»
+    var ssdTemp: Double?     // media de los «NAND»
+    var coreTemp: Double?    // CPU según el SMC (Tp*, Te*)
+    var gpuTemp: Double?     // GPU según el SMC (Tg*)
+}
+
+/// Lee las temperaturas fuera del hilo principal. Solo lo usa una lectura a la vez (StatsStore no pide otra hasta que vuelve la anterior).
+final class TempWorker: @unchecked Sendable {
+    private let reader = TemperatureReader()
+    private let smc = SMC()
+    private var cpuKeys: [String]?          // claves del SMC de núcleos (se buscan una sola vez)
+    private var gpuKeys: [String]?
+
+    func read(all: Bool) -> TempSnapshot {
+        var t = TempSnapshot()
+        let sensors = reader.readAll(all: all)
+        t.sensors = sensors
+        let die = sensors.filter { $0.name.contains("tdie") }.map(\.value)
+        let nand = sensors.filter { $0.name.contains("NAND") }.map(\.value)
+        t.cpuTemp = die.isEmpty ? nil : die.reduce(0, +) / Double(die.count)
+        t.ssdTemp = nand.isEmpty ? nil : nand.reduce(0, +) / Double(nand.count)
+        if let smc {
+            if cpuKeys == nil { (cpuKeys, gpuKeys) = smc.temperatureKeys() }
+            func mean(_ keys: [String]) -> Double? {
+                let v = keys.compactMap { smc.readFloat($0) }.filter { $0 > 5 && $0 < 130 }
+                return v.isEmpty ? nil : v.reduce(0, +) / Double(v.count)
+            }
+            t.coreTemp = mean(cpuKeys ?? [])
+            t.gpuTemp = mean(gpuKeys ?? [])
+        }
+        return t
     }
 }
 
