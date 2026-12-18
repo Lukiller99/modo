@@ -6,7 +6,7 @@ import SwiftUI
 
 // MARK: - Widgets
 
-/// Cada widget tiene su ícono en la barra de menú y su panel. Se pueden activar, quitar y ordenar.
+/// Each widget has its own icon in the menu bar and its panel. They can be turned on, removed and reordered.
 enum WidgetKind: String, CaseIterable, Identifiable {
     case temp, gpu, cpu, ram, disk, network, power, modes
     var id: String { rawValue }
@@ -47,32 +47,32 @@ enum WidgetKind: String, CaseIterable, Identifiable {
         case .modes: "bolt.fill"
         }
     }
-    static let defaultOrder: [WidgetKind] = [.temp, .gpu, .cpu, .ram, .disk, .network, .power, .modes]   // de izquierda a derecha
+    static let defaultOrder: [WidgetKind] = [.temp, .gpu, .cpu, .ram, .disk, .network, .power, .modes]   // from left to right
 }
 
 struct ProcessRow: Identifiable, Equatable {
     var id: String { name }
     let name: String
     let value: Double      // CPU: % · RAM: bytes
-    var pids: [pid_t] = []     // todos los procesos con este nombre (la lista los suma)
-    var uid: uid_t = 0         // de quién son
+    var pids: [pid_t] = []     // all processes with this name (the list adds them up)
+    var uid: uid_t = 0         // whose they are
 }
 
 struct RAMDetail: Equatable {
     var app = 0.0, wired = 0.0, compressed = 0.0, free = 0.0, total = 0.0     // bytes
     var swapUsed = 0.0
-    var pressure = 1                                                           // 1 normal · 2 aviso · 4 crítica
+    var pressure = 1                                                           // 1 normal · 2 warning · 4 critical
 }
 
 struct DiskDetail: Equatable {
     var total = 0.0, free = 0.0                       // bytes
     var readRate = 0.0, writeRate = 0.0               // bytes/s
-    var totalRead = 0.0, totalWritten = 0.0           // bytes desde que se fabricó el disco
+    var totalRead = 0.0, totalWritten = 0.0           // bytes since the disk was manufactured
 }
 
 struct NetDetail: Equatable {
     var downRate = 0.0, upRate = 0.0                  // bytes/s
-    var sessionDown = 0.0, sessionUp = 0.0            // bytes desde que se abrió el panel
+    var sessionDown = 0.0, sessionUp = 0.0            // bytes since the panel was opened
 }
 
 struct GPUDetail: Equatable {
@@ -80,8 +80,8 @@ struct GPUDetail: Equatable {
     var memory = 0.0                                  // bytes asignados
 }
 
-/// Lecturas del sistema (sin permisos de administrador), historial y ajustes de los widgets.
-/// CPU: ticks de Mach · GPU/disco: IOKit · RAM: host_statistics64 · Temperaturas: sensores HID.
+/// System readings (without administrator permissions), history and widget settings.
+/// CPU: Mach ticks · GPU/disk: IOKit · RAM: host_statistics64 · Temperatures: HID sensors.
 @MainActor
 @Observable
 final class StatsStore {
@@ -92,9 +92,9 @@ final class StatsStore {
         var ssd: Double?
         var cpuTemp: Double?    // °C
         var ssdTemp: Double?
-        var coreTemp: Double?   // CPU: media de los sensores de núcleos (SMC: Tp*, Te*)
-        var gpuTemp: Double?    // GPU: media de sus sensores (SMC: Tg*)
-        var power: Double?      // vatios, consumo total del sistema
+        var coreTemp: Double?   // CPU: average of the core sensors (SMC: Tp*, Te*)
+        var gpuTemp: Double?    // GPU: average of its sensors (SMC: Tg*)
+        var power: Double?      // watts, total system consumption
         var netDown: Double?    // bytes/s
         var netUp: Double?
     }
@@ -122,10 +122,10 @@ final class StatsStore {
     private(set) var fans: [FanInfo] = []
     private(set) var powerHistory: [Double] = []
     let breakdown = DiskBreakdown()
-    @ObservationIgnored private var tempBusy = false          // hay una lectura de temperaturas en curso
-    private(set) var powerAvg = 0.0          // vatios, desde que se abrió Modo
+    @ObservationIgnored private var tempBusy = false          // a temperature reading is in progress
+    private(set) var powerAvg = 0.0          // watts, since Modo was opened
     private(set) var powerPeak = 0.0
-    private(set) var energyToday = 0.0       // Wh (solo cuenta el tiempo que Modo estuvo abierto)
+    private(set) var energyToday = 0.0       // Wh (only counts the time Modo was open)
     private(set) var energySession = 0.0
     @ObservationIgnored private var powerSum = 0.0
     @ObservationIgnored private var powerCount = 0
@@ -135,10 +135,10 @@ final class StatsStore {
 
     private(set) var enabled: Set<WidgetKind>
     private(set) var order: [WidgetKind]
-    /// La app lo usa para crear o quitar los íconos de la barra cuando cambian los ajustes
+    /// The app uses it to create or remove the menu bar icons when the settings change
     @ObservationIgnored var onSettingsChange: (() -> Void)?
 
-    @ObservationIgnored private var lastCores: [[UInt64]] = []   // por núcleo: user, system, idle, nice
+    @ObservationIgnored private var lastCores: [[UInt64]] = []   // per core: user, system, idle, nice
     @ObservationIgnored private var lastIO: (read: Double, write: Double, at: Date)?
     @ObservationIgnored private let tempWorker = TempWorker()
     @ObservationIgnored private let smc = SMC()
@@ -149,17 +149,17 @@ final class StatsStore {
         if let raw = d.array(forKey: "widgets.enabled") as? [String] { enabled = Set(raw.compactMap(WidgetKind.init(rawValue:))) } else { enabled = Set(WidgetKind.allCases) }
         var saved = (d.array(forKey: "widgets.order") as? [String] ?? []).compactMap(WidgetKind.init(rawValue:))
         for kind in WidgetKind.defaultOrder where !saved.contains(kind) {
-            // El widget nuevo de Red va junto al de Disco; los demás, al final
+            // The new Network widget goes next to Disk; the others, at the end
             if kind == .network, let i = saved.firstIndex(of: .disk) { saved.insert(kind, at: i + 1) } else { saved.append(kind) }
         }
         order = saved
         energyToday = d.double(forKey: "power.wh." + energyDay)
-        // El widget de Consumo es nuevo: se enciende una sola vez; si luego lo quitas, se respeta
+        // The Power widget is new: it is turned on only once; if you remove it later, that is respected
         if !d.bool(forKey: "widgets.power.added") {
             d.set(true, forKey: "widgets.power.added")
             if d.array(forKey: "widgets.enabled") != nil { enabled.insert(.power); d.set(enabled.map(\.rawValue), forKey: "widgets.enabled") }
         }
-        // Igual con el de Red
+        // Same with Network
         if !d.bool(forKey: "widgets.network.added") {
             d.set(true, forKey: "widgets.network.added")
             if d.array(forKey: "widgets.enabled") != nil { enabled.insert(.network); d.set(enabled.map(\.rawValue), forKey: "widgets.enabled") }
@@ -174,7 +174,7 @@ final class StatsStore {
     // MARK: Ajustes
 
     func isEnabled(_ kind: WidgetKind) -> Bool { enabled.contains(kind) }
-    /// Los widgets activos, de izquierda a derecha
+    /// The active widgets, from left to right
     var active: [WidgetKind] { order.filter(enabled.contains) }
 
     func setEnabled(_ kind: WidgetKind, _ value: Bool) {
@@ -193,7 +193,7 @@ final class StatsStore {
 
     // MARK: Lectura
 
-    /// Se lee lo que tiene widget activo, o todo si el Dashboard está abierto
+    /// Reads what has an active widget, or everything if the Dashboard is open
     private func wants(_ kind: WidgetKind) -> Bool { enabled.contains(kind) || PanelVisibility.shared.windowOpen }
 
     func refresh() {
@@ -212,7 +212,7 @@ final class StatsStore {
         if let v = r.power { push(&powerHistory, v) }
     }
 
-    /// Consumo total del sistema (clave PSTR del SMC, en vatios): sin permisos. Se integra en el tiempo para sacar Wh.
+    /// Total system consumption (SMC key PSTR, in watts): no permissions. It is integrated over time to get Wh.
     private func readPower(_ r: inout Reading) {
         guard let smc, let watts = smc.readFloat("PSTR"), watts >= 0, watts < 1000 else { return }
         r.power = watts
@@ -220,7 +220,7 @@ final class StatsStore {
         let today = Self.dayKey()
         if today != energyDay { energyDay = today; energyToday = 0 }
         if let last = lastPowerAt {
-            let wh = watts * min(now.timeIntervalSince(last), 30) / 3600      // un hueco largo (suspensión) no cuenta
+            let wh = watts * min(now.timeIntervalSince(last), 30) / 3600      // a long gap (sleep) doesn't count
             energyToday += wh; energySession += wh
         }
         lastPowerAt = now
@@ -233,9 +233,9 @@ final class StatsStore {
         }
     }
 
-    /// Solo para las capturas del README: una escena de ejemplo tranquila y coherente. Rellena un minuto de historial con curvas
-    /// suaves y pone en las tarjetas las mismas cifras con las que terminan esas curvas (el Mac real puede estar bajo carga
-    /// justo al hacer la captura, y las líneas saldrían planas). No toca nada del Mac ni se guarda.
+    /// Only for the README screenshots: a calm, coherent sample scene. Fills a minute of history with smooth
+    /// curves and puts on the cards the same figures those curves end at (the real Mac may be under load
+    /// right when the screenshot is taken, and the lines would come out flat). It touches nothing on the Mac and isn't saved.
     func seedDemoHistory() {
         let n = Self.historyLength
         func wave(_ end: Double, amp: Double, phase: Double, spiky: Bool = false, range: ClosedRange<Double>) -> [Double] {
@@ -245,7 +245,7 @@ final class StatsStore {
                 if spiky { w = max(w, -0.2) * 1.4 }
                 return end + amp * w
             }
-            let gap = end - out[n - 1]                                           // el final cae justo en `end`
+            let gap = end - out[n - 1]                                           // the end lands exactly on `end`
             for k in 0..<10 { out[n - 1 - k] += gap * (1 - Double(k) / 10) }
             return out.map { min(max($0, range.lowerBound), range.upperBound) }
         }
@@ -257,7 +257,7 @@ final class StatsStore {
         writeHistory = wave(3_000_000, amp: 2_500_000, phase: 4.2, spiky: true, range: 50_000...60_000_000)
         downHistory = wave(1_800_000, amp: 1_500_000, phase: 5.0, spiky: true, range: 20_000...20_000_000)
         upHistory = wave(160_000, amp: 120_000, phase: 2.7, spiky: true, range: 5_000...2_000_000)
-        // Cifras de las tarjetas = el último punto de cada curva
+        // Card figures = the last point of each curve
         reading.cpu = cpuHistory[n - 1]; reading.gpu = gpuHistory[n - 1]; reading.power = powerHistory[n - 1]
         reading.cpuTemp = 54; reading.coreTemp = 55; reading.gpuTemp = 52; reading.ssdTemp = 47
         cpuUser = reading.cpu! * 0.72; cpuSystem = reading.cpu! * 0.28
@@ -329,7 +329,7 @@ final class StatsStore {
         return best
     }
 
-    /// RAM como la cuenta Modo: app + cableada + comprimida
+    /// RAM the way Modo counts it: app + wired + compressed
     private func readRAM() -> RAMDetail {
         var stats = vm_statistics64()
         var count = mach_msg_type_number_t(MemoryLayout<vm_statistics64>.stride / MemoryLayout<integer_t>.stride)
@@ -350,7 +350,7 @@ final class StatsStore {
         return detail
     }
 
-    /// Espacio usado como lo cuenta Finder (lo «purgable» cuenta como libre) y lectura/escritura del disco
+    /// Used space the way Finder counts it ("purgeable" counts as free) and disk read/write
     private func readDisk() -> Double? {
         let url = URL(fileURLWithPath: "/")
         guard let v = try? url.resourceValues(forKeys: [.volumeTotalCapacityKey, .volumeAvailableCapacityForImportantUsageKey]),
@@ -370,7 +370,7 @@ final class StatsStore {
         return 1 - Double(free) / Double(total)
     }
 
-    /// Red: contadores de las interfaces físicas (Wi-Fi y Ethernet, «en*»). Son de 32 bits: se suman las diferencias, que aguantan el desbordamiento.
+    /// Network: counters of the physical interfaces (Wi-Fi and Ethernet, "en*"). They are 32-bit: the differences are added up, which survive overflow.
     private func readNetwork() {
         var ifap: UnsafeMutablePointer<ifaddrs>?
         guard getifaddrs(&ifap) == 0, let first = ifap else { return }
@@ -399,7 +399,7 @@ final class StatsStore {
         lastNet = now; lastNetAt = at
     }
 
-    /// Bytes leídos y escritos por el disco interno (el controlador que más ha movido)
+    /// Bytes read and written by the internal disk (the controller that has moved the most)
     private func readIO() -> (read: Double, write: Double, at: Date)? {
         var iterator: io_iterator_t = 0
         guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOBlockStorageDriver"), &iterator) == KERN_SUCCESS else { return nil }
@@ -419,13 +419,13 @@ final class StatsStore {
         return best.map { ($0.0, $0.1, Date()) }
     }
 
-    /// Las temperaturas tardan ~20 ms en leerse (sensores del sistema, uno por uno): en el hilo principal, que también dibuja
-    /// la pantalla, cada lectura era un tirón en la hélice. Se leen en un hilo aparte y se aplican cuando llegan, así que los
-    /// números pueden ir un segundo por detrás. El ventilador (rápido) sí se lee aquí.
+    /// Temperatures take ~20 ms to read (system sensors, one by one): on the main thread, which also draws
+    /// the screen, each reading was a hitch in the fan icon. They are read on a separate thread and applied when they arrive, so the
+    /// numbers can lag a second behind. The fan (fast) is still read here.
     private func readTemperatures(_ r: inout Reading) {
         if let smc { let now = FanReader.read(smc); if now != fans { fans = now } }
-        r.cpuTemp = reading.cpuTemp; r.ssdTemp = reading.ssdTemp; r.coreTemp = reading.coreTemp; r.gpuTemp = reading.gpuTemp   // lo último que llegó
-        guard !tempBusy else { return }                       // si la lectura anterior no ha vuelto, no se pide otra
+        r.cpuTemp = reading.cpuTemp; r.ssdTemp = reading.ssdTemp; r.coreTemp = reading.coreTemp; r.gpuTemp = reading.gpuTemp   // the latest one that arrived
+        guard !tempBusy else { return }                       // if the previous reading hasn't come back, another isn't requested
         tempBusy = true
         let all = PanelVisibility.shared.windowOpen, worker = tempWorker
         Task.detached(priority: .utility) { [weak self] in
@@ -442,7 +442,7 @@ final class StatsStore {
         if r != reading { reading = r }
     }
 
-    // MARK: Procesos (se piden solo cuando un panel está abierto)
+    // MARK: Processes (requested only when a panel is open)
 
     func topProcessesByCPU() async -> [ProcessRow] {
         Self.parse(await runCommand("/bin/ps", ["-Aceo", "pid,uid,pcpu,comm", "-r"]), limit: 6, sum: false)
@@ -467,7 +467,7 @@ final class StatsStore {
     }
 }
 
-/// Un tipo de núcleo del chip (Apple Silicon mezcla varios) y cuántos hay
+/// A kind of chip core (Apple Silicon mixes several) and how many there are
 struct CoreGroup: Equatable {
     let name: String        // Efficiency, Performance, Super…
     let count: Int
@@ -489,7 +489,7 @@ struct CoreGroup: Equatable {
         }
     }
 
-    /// Los grupos en el orden en que el sistema numera los núcleos: de los más ahorradores a los más potentes
+    /// The groups in the order the system numbers the cores: from the most power-saving to the most powerful
     static func read() -> [CoreGroup] {
         func int(_ key: String) -> Int? { var v: Int32 = 0; var size = MemoryLayout<Int32>.size; return sysctlbyname(key, &v, &size, nil, 0) == 0 ? Int(v) : nil }
         func text(_ key: String) -> String? {
@@ -511,7 +511,7 @@ struct SensorReading: Equatable {
     let value: Double
 }
 
-/// Ejecuta un programa y devuelve lo que imprime (fuera del hilo principal)
+/// Runs a program and returns what it prints (off the main thread)
 func runCommand(_ path: String, _ args: [String]) async -> String {
     await Task.detached {
         let process = Process()
@@ -527,8 +527,8 @@ func runCommand(_ path: String, _ args: [String]) async -> String {
     }.value
 }
 
-/// Temperaturas del chip y del SSD. Usa los sensores HID que Apple no documenta, cargados en tiempo de ejecución:
-/// si en alguna versión de macOS desaparecen, simplemente devuelve una lista vacía y los números se muestran como «—».
+/// Chip and SSD temperatures. Uses the HID sensors Apple doesn't document, loaded at runtime:
+/// if they disappear in some macOS version, it simply returns an empty list and the numbers are shown as "—".
 final class TemperatureReader {
     private typealias CreateF = @convention(c) (CFAllocator?) -> Unmanaged<CFTypeRef>?
     private typealias SetMatchF = @convention(c) (CFTypeRef, CFDictionary) -> Void
@@ -559,8 +559,8 @@ final class TemperatureReader {
         getFloat = unsafeBitCast(f, to: FloatF.self)
     }
 
-    /// Los sensores que responden y su nombre. La lista no cambia mientras el Mac está encendido, así que se pide una vez
-    /// (y se renueva de vez en cuando): pedirla y leer el nombre de cada sensor en cada lectura costaba ~40 ms en el hilo principal.
+    /// The sensors that respond and their name. The list doesn't change while the Mac is on, so it is requested once
+    /// (and renewed from time to time): requesting it and reading each sensor's name on every reading cost ~40 ms on the main thread.
     private var cached: [(service: AnyObject, name: String)] = []
     private var cachedAt = Date.distantPast
 
@@ -575,13 +575,13 @@ final class TemperatureReader {
         cachedAt = Date()
     }
 
-    /// Los únicos sensores que usa la app fuera del Dashboard: núcleo del chip («tdie»), SSD («NAND») y batería.
-    /// Leer los ~60 sensores cada segundo bloqueaba ~40 ms el hilo que dibuja la pantalla (la hélice daba un tirón).
+    /// The only sensors the app uses outside the Dashboard: chip core ("tdie"), SSD ("NAND") and battery.
+    /// Reading the ~60 sensors every second blocked the thread that draws the screen for ~40 ms (the fan icon hitched).
     private static func isUsed(_ name: String) -> Bool {
         name.contains("tdie") || name.contains("NAND") || name.localizedCaseInsensitiveContains("battery")
     }
 
-    /// Temperaturas (nombre, °C). `all` = todos los sensores (solo el Dashboard enseña la lista completa); si no, solo los que se usan.
+    /// Temperatures (name, °C). `all` = every sensor (only the Dashboard shows the full list); otherwise, only the ones in use.
     func readAll(all: Bool) -> [SensorReading] {
         guard client != nil, let copyEvent, let getFloat else { return [] }
         if cached.isEmpty || Date().timeIntervalSince(cachedAt) > 300 { rebuild() }
@@ -596,20 +596,20 @@ final class TemperatureReader {
     }
 }
 
-/// Lo que lee el hilo aparte: sensores (nombre, °C) y las medias del chip
+/// What the separate thread reads: sensors (name, °C) and the chip averages
 struct TempSnapshot: Sendable {
     var sensors: [SensorReading] = []
-    var cpuTemp: Double?     // media de los sensores «tdie»
-    var ssdTemp: Double?     // media de los «NAND»
-    var coreTemp: Double?    // CPU según el SMC (Tp*, Te*)
-    var gpuTemp: Double?     // GPU según el SMC (Tg*)
+    var cpuTemp: Double?     // average of the "tdie" sensors
+    var ssdTemp: Double?     // average of the "NAND" ones
+    var coreTemp: Double?    // CPU according to the SMC (Tp*, Te*)
+    var gpuTemp: Double?     // GPU according to the SMC (Tg*)
 }
 
-/// Lee las temperaturas fuera del hilo principal. Solo lo usa una lectura a la vez (StatsStore no pide otra hasta que vuelve la anterior).
+/// Reads the temperatures off the main thread. Only one reading uses it at a time (StatsStore doesn't request another until the previous one comes back).
 final class TempWorker: @unchecked Sendable {
     private let reader = TemperatureReader()
     private let smc = SMC()
-    private var cpuKeys: [String]?          // claves del SMC de núcleos (se buscan una sola vez)
+    private var cpuKeys: [String]?          // SMC core keys (looked up only once)
     private var gpuKeys: [String]?
 
     func read(all: Bool) -> TempSnapshot {
@@ -633,9 +633,9 @@ final class TempWorker: @unchecked Sendable {
     }
 }
 
-// MARK: - Lo que se dibuja en la barra de menú (un ícono por widget)
+// MARK: - What is drawn in the menu bar (one icon per widget)
 
-/// Columna apilada (nombre pequeño arriba, valor abajo) o línea compacta. Se pinta como imagen «plantilla».
+/// Stacked column (small name on top, value below) or compact line. Drawn as a "template" image.
 struct WidgetBarView: View {
     let kind: WidgetKind
     let reading: StatsStore.Reading
@@ -650,7 +650,7 @@ struct WidgetBarView: View {
     private var design: Font.Design { look.font.design }
     private var labelDesign: Font.Design { look.font == .redondeada ? .default : look.font.design }
 
-    /// 0…1: qué tan «lleno» está lo que mide el widget (para colorear según la carga)
+    /// 0…1: how "full" what the widget measures is (to color by load)
     private var fraction: Double {
         switch kind {
         case .cpu: reading.cpu ?? 0
@@ -674,7 +674,7 @@ struct WidgetBarView: View {
         default: Theme.accent
         }
     }
-    /// Automático = imagen «plantilla» (macOS la pinta del color de la barra); los demás, color propio
+    /// Automatic = "template" image (macOS draws it in the bar's color); the others, their own color
     private var textColor: Color {
         if let own = look.tint(kind).color { return own }
         return switch look.color {
@@ -694,12 +694,12 @@ struct WidgetBarView: View {
         case .ram: pct(reading.ram)
         case .disk: pct(reading.ssd)
         case .power: reading.power.map { String(format: "%.1f W", $0) } ?? "—"
-        case .temp: deg(reading.cpuTemp ?? reading.coreTemp)      // la media del chip, la misma «Chip (media)» del panel
+        case .temp: deg(reading.cpuTemp ?? reading.coreTemp)      // the chip average, the same "Chip (average)" as the panel
         default: ""
         }
     }
 
-    /// Velocidad corta para la barra: «0», «850K», «1.4M» (sin «0K»: se confunde con «OK»)
+    /// Short speed for the bar: "0", "850K", "1.4M" (no "0K": it gets confused with "OK")
     private func barRate(_ v: Double?) -> String {
         guard let v else { return "—" }
         if v >= 1_000_000 { return String(format: "%.1fM", v / 1_000_000) }
@@ -746,6 +746,6 @@ func widgetMenuBarImage(_ kind: WidgetKind, reading: StatsStore.Reading, compact
     let renderer = ImageRenderer(content: WidgetBarView(kind: kind, reading: reading, compact: compact, padding: padding, look: look))
     renderer.scale = NSScreen.main?.backingScaleFactor ?? 2
     guard let image = renderer.nsImage else { return nil }
-    image.isTemplate = look.usesTemplate(kind)      // plantilla: la pinta macOS; con color propio, tal cual
+    image.isTemplate = look.usesTemplate(kind)      // template: macOS draws it; with its own color, as is
     return image
 }

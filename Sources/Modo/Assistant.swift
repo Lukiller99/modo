@@ -5,7 +5,7 @@ import Security
 
 // MARK: - Proveedores
 
-/// De dónde sale la inteligencia que te ayuda a crear modos. Ninguno se usa sin que lo actives tú.
+/// Where the intelligence that helps you create modes comes from. None is used unless you turn it on.
 enum AssistantProvider: String, CaseIterable, Identifiable {
     case claudeCode, codex, anthropicAPI, openAIAPI, ollama
     var id: String { rawValue }
@@ -26,7 +26,7 @@ enum AssistantProvider: String, CaseIterable, Identifiable {
         case .ollama: "cpu"
         }
     }
-    /// Una frase: cómo se conecta
+    /// One sentence: how it connects
     var how: String {
         switch self {
         case .claudeCode: L("Usa tu suscripción a través del comando «claude». Sin claves.")
@@ -46,11 +46,11 @@ enum AssistantProvider: String, CaseIterable, Identifiable {
         default: ""
         }
     }
-    /// Lo que sale de tu Mac hacia fuera (para decírtelo claro)
+    /// What leaves your Mac (so it can be told to you plainly)
     var leavesMac: Bool { self != .ollama }
 }
 
-// MARK: - Llavero (las claves nunca se guardan en archivos de texto)
+// MARK: - Keychain (keys are never saved in text files)
 
 enum Keychain {
     private static let service = "local.modo.assistant"
@@ -78,25 +78,25 @@ enum Keychain {
     }
 }
 
-// MARK: - Estado del asistente
+// MARK: - Assistant state
 
 @MainActor @Observable
 final class AssistantStore {
     enum Phase: Equatable { case idle, working, failed(String) }
 
     var request = ""
-    var target: String?                                                  // modo existente que se edita (nil = crear uno nuevo)
+    var target: String?                                                  // existing mode being edited (nil = create a new one)
     struct Idea: Identifiable, Equatable { let id = UUID(); let title: String; let prompt: String }
     private(set) var ideas: [Idea] = []
     private(set) var ideasLoading = false
-    /// Solo para las capturas de la documentación: ideas de ejemplo (no llama a ninguna IA)
+    /// Only for the documentation screenshots: sample ideas (calls no AI)
     func setDemoIdeas(_ list: [(String, String)]) { ideas = list.map { Idea(title: $0.0, prompt: $0.1) } }
     private(set) var phase: Phase = .idle
-    private(set) var commandPaths: [AssistantProvider: String] = [:]     // dónde está «claude» o «codex»
-    private(set) var localModels: [String] = []                          // modelos instalados en Ollama
+    private(set) var commandPaths: [AssistantProvider: String] = [:]     // where "claude" or "codex" lives
+    private(set) var localModels: [String] = []                          // models installed in Ollama
     private(set) var ollamaRunning = false
     private(set) var detected = false
-    var keyDraft: [AssistantProvider: String] = [:]                      // lo que se está escribiendo (nunca se muestra después)
+    var keyDraft: [AssistantProvider: String] = [:]                      // what is being typed (never shown afterwards)
     private(set) var keySaved: Set<AssistantProvider> = []
 
     var provider: AssistantProvider {
@@ -114,7 +114,7 @@ final class AssistantStore {
         }
     }
 
-    /// ¿Está listo este proveedor para usarse?
+    /// Is this provider ready to use?
     func isReady(_ p: AssistantProvider) -> Bool {
         switch p {
         case .claudeCode, .codex: commandPaths[p] != nil
@@ -123,7 +123,7 @@ final class AssistantStore {
         }
     }
 
-    /// Qué falta para este proveedor, en una frase
+    /// What this provider is missing, in one sentence
     func missing(_ p: AssistantProvider) -> String? {
         guard detected, !isReady(p) else { return nil }
         switch p {
@@ -141,7 +141,7 @@ final class AssistantStore {
     }
     func removeKey(_ p: AssistantProvider) { Keychain.delete(p.rawValue); keySaved.remove(p); keyDraft[p] = "" }
 
-    // MARK: Detección
+    // MARK: Detection
 
     func detect() async {
         for p in [AssistantProvider.claudeCode, .codex] {
@@ -155,7 +155,7 @@ final class AssistantStore {
         detected = true
     }
 
-    /// Busca un comando con el shell del usuario (una app abierta desde el Finder no hereda su PATH)
+    /// Looks for a command using the user's shell (an app opened from Finder doesn't inherit its PATH)
     nonisolated private static func locate(_ name: String) async -> String? {
         let out = await runCommand("/bin/zsh", ["-lic", "command -v \(name)"])
         let line = out.split(separator: "\n").map(String.init).last { $0.hasPrefix("/") && FileManager.default.isExecutableFile(atPath: $0) }
@@ -170,10 +170,10 @@ final class AssistantStore {
         return list.compactMap { $0["name"] as? String }.sorted()
     }
 
-    // MARK: Pedir un borrador
+    // MARK: Asking for a draft
 
-    /// Pide un modo al proveedor elegido y lo deja como borrador en el editor: nada se guarda hasta que lo apruebes.
-    /// Con `target` edita ese modo; con `suggest` revisa el modo y propone mejoras aunque no pidas nada concreto.
+    /// Asks the chosen provider for a mode and leaves it as a draft in the editor: nothing is saved until you approve it.
+    /// With `target` it edits that mode; with `suggest` it reviews the mode and proposes improvements even if you ask for nothing specific.
     func propose(store: ModoStore, suggest: Bool = false, onDraft: @escaping () -> Void) {
         var text = request.trimmingCharacters(in: .whitespacesAndNewlines)
         if text.isEmpty, suggest, target != nil { text = "Revisa este modo y propón mejoras razonables." }
@@ -207,7 +207,7 @@ final class AssistantStore {
         }
     }
 
-    /// Tres ideas de modos nuevos según lo que tienes instalado; al tocar una se rellena la petición
+    /// Three ideas for new modes based on what you have installed; tapping one fills in the request
     func suggestIdeas(store: ModoStore) {
         guard !ideasLoading, phase != .working else { return }
         ideasLoading = true
@@ -226,7 +226,7 @@ final class AssistantStore {
         }
     }
 
-    // MARK: Contexto que se le cuenta al modelo (solo nombres de apps y servicios; nada personal)
+    // MARK: Context given to the model (only app and service names; nothing personal)
 
     struct Context {
         var apps: [String]
@@ -234,7 +234,7 @@ final class AssistantStore {
         var existingModes: [String]
         var ollamaModels: [String]
 
-        var extraApps: Set<String> = []        // apps que el modo editado ya tenía (se respetan aunque no estén instaladas)
+        var extraApps: Set<String> = []        // apps the edited mode already had (kept even if they aren't installed)
         var extraServices: Set<String> = []
 
         @MainActor static func gather(store: ModoStore, ollamaModels: [String], editing: ModoStore.Draft?) -> Context {
@@ -331,7 +331,7 @@ final class AssistantStore {
         switch provider {
         case .claudeCode:
             guard let path = commandPath else { throw AssistantError(message: L("No encuentro el comando «claude».")) }
-            // Sin herramientas: solo responde texto; no puede tocar archivos ni ejecutar nada
+            // No tools: it only answers with text; it can't touch files or run anything
             var args = ["-p", "--tools", "", "--no-session-persistence", "--system-prompt", system]
             if !model.isEmpty { args += ["--model", model] }
             args.append(user)
@@ -378,7 +378,7 @@ final class AssistantStore {
         return json
     }
 
-    /// Ejecuta un comando y devuelve su salida; se corta si tarda demasiado
+    /// Runs a command and returns its output; it is cut off if it takes too long
     nonisolated private static func runProcess(_ path: String, _ args: [String], timeout: TimeInterval) async throws -> String {
         try await Task.detached {
             let process = Process()
@@ -406,7 +406,7 @@ final class AssistantStore {
         }.value
     }
 
-    /// Por qué un comando propuesto por el modelo no se acepta (nil si pasa el filtro). No es una garantía: es una red de seguridad básica
+    /// Why a command proposed by the model is not accepted (nil if it passes the filter). Not a guarantee: it's a basic safety net
     nonisolated static func unsafeReason(_ command: String) -> String? {
         if command.count > 300 { return L("demasiado largo") }
         let rules: [(String, String)] = [
@@ -424,7 +424,7 @@ final class AssistantStore {
         return nil
     }
 
-    // MARK: De la respuesta al borrador (con validación: el modelo puede equivocarse)
+    // MARK: From the answer to the draft (with validation: the model can be wrong)
 
     @MainActor
     static func makeDraft(from raw: String, context: Context, base: ModoStore.Draft?) throws -> ModoStore.Draft {
@@ -467,14 +467,14 @@ final class AssistantStore {
         d.urls = list("urls", b.urls).filter { $0.hasPrefix("https://") || $0.hasPrefix("http://") }.joined(separator: ", ")
         d.keepAwake = flag("keepAwake", b.keepAwake)
         d.muteSound = flag("muteSound", b.muteSound)
-        // Comandos de Terminal: el modelo los propone, pero se limpian y se descartan los peligrosos; la persona los revisa antes de guardar
+        // Terminal commands: the model proposes them, but dangerous ones are cleaned up and discarded; the person reviews them before saving
         var proposed = false
         func command(_ key: String, _ fallback: String) -> String {
             guard let raw = object[key] as? String else { return fallback }
             let line = raw.replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespacesAndNewlines)
             if line.isEmpty { return "" }
             if let why = unsafeReason(line) { notes.append(L("Quité un comando (%@): %@…", why, line.prefix(60))); return fallback }
-            // «launchctl start/stop ETIQUETA»: la etiqueta tiene que existir de verdad
+            // "launchctl start/stop LABEL": the label has to actually exist
             let known = Set(context.services).union(context.extraServices)
             if let regex = try? NSRegularExpression(pattern: #"launchctl\s+(?:start|stop)\s+([^\s;&|]+)"#) {
                 for m in regex.matches(in: line, range: NSRange(line.startIndex..., in: line)) {
@@ -489,7 +489,7 @@ final class AssistantStore {
         d.runOnStart = command("runOnStart", b.runOnStart)
         d.runOnLeave = command("runOnLeave", b.runOnLeave)
         if proposed { notes.append(L("Escribí comandos de Terminal en «Avanzado»: léelos antes de guardar, se ejecutan con tu usuario.")) }
-        // Servicios, simuladores y Ollama no los toca el asistente: se conservan como estaban
+        // Services, simulators and Ollama are not touched by the assistant: they are kept as they were
         d.error = nil
         if let note = object["note"] as? String, !note.isEmpty { notes.insert(note, at: 0) }
         d.note = notes.isEmpty ? nil : notes.joined(separator: " ")

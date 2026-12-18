@@ -2,50 +2,50 @@ import AppKit
 import ModoKit
 import Observation
 
-/// Estado de la app de barra de menú: perfiles del script `modo`, modo actual, memoria y el paso simular → confirmar → aplicar.
+/// State of the menu bar app: `modo` script profiles, current mode, memory and the simulate → confirm → apply step.
 @MainActor
 @Observable
 final class ModoStore {
     struct Profile: Identifiable, Equatable {
-        let id: String      // nombre del perfil (= nombre del archivo .zsh)
+        let id: String      // profile name (= the .zsh file's name)
         let desc: String
-        let custom: Bool    // false = por defecto (gamemode, codemode); true = creado por el usuario
-        var modifiesDefault = false   // true = es una versión editada de un perfil por defecto (mismo nombre; «Restaurar el original» la borra)
+        let custom: Bool    // false = default (gamemode, codemode); true = created by the user
+        var modifiesDefault = false   // true = an edited version of a default profile (same name; "Restore the original" deletes it)
     }
 
-    /// Lo que se edita de un perfil. Se guarda como `profiles/custom/<nombre>.zsh`.
+    /// What is edited in a profile. It is saved as `profiles/custom/<name>.zsh`.
     struct Draft: Equatable {
         var originalID: String?        // nil = perfil nuevo
-        var defaultID: String?         // si edita un perfil por defecto: su nombre (se guarda una versión propia con el mismo nombre)
+        var defaultID: String?         // if editing a default profile: its name (a version of its own is saved with the same name)
         var id = ""
         var desc = ""
-        var keep = ""                  // apps que no se cierran (nombres separados por comas)
-        var open = ""                  // apps que se abren
-        var urls = ""                  // direcciones que se abren
-        var servicesOn = ""            // servicios de launchd que se encienden al entrar (p. ej. el runner de GitHub)
-        var servicesOff = ""           // servicios de launchd que se apagan al entrar
+        var keep = ""                  // apps that are not closed (names separated by commas)
+        var open = ""                  // apps that are opened
+        var urls = ""                  // addresses that are opened
+        var servicesOn = ""            // launchd services that are switched on when entering (e.g. the GitHub runner)
+        var servicesOff = ""           // launchd services that are switched off when entering
         var keepAwake = true
         var shutdownSims = false
-        var muteSound = false          // silenciar el sonido al entrar (y devolverlo como estaba al salir)
-        var runOnStart = ""            // comando de Terminal que se ejecuta al entrar
-        var runOnLeave = ""            // comando de Terminal que se ejecuta al salir
-        var ollama = false             // dejar Ollama afinado con un modelo precargado
+        var muteSound = false          // mute the sound when entering (and give it back as it was when leaving)
+        var runOnStart = ""            // Terminal command that runs when entering
+        var runOnLeave = ""            // Terminal command that runs when leaving
+        var ollama = false             // leave Ollama tuned with a preloaded model
         var ollamaModel = "llama3.2"
-        var freeOllama = false         // descargar los modelos de Ollama al entrar (libera memoria)
+        var freeOllama = false         // unload Ollama's models when entering (frees memory)
         var error: String?
-        var note: String?              // lo que decidió el asistente (se muestra arriba del editor)
+        var note: String?              // what the assistant decided (shown above the editor)
     }
 
-    /// Una categoría de la limpieza de disco (se vuelve a generar sola, salvo la Papelera)
+    /// A disk cleaning category (regenerated on its own, except the Trash)
     struct CleanItem: Identifiable, Equatable {
         let id: String
         let label: String
         let bytes: Int64
-        let permanent: Bool        // Papelera: se borra para siempre, así que empieza sin marcar
+        let permanent: Bool        // Trash: it is deleted forever, so it starts unchecked
         var selected: Bool
     }
 
-    /// Algo que ocupa espacio pero no es caché: solo se informa
+    /// Something that takes up space but isn't cache: only reported
     struct ManualItem: Identifiable, Equatable {
         let id = UUID()
         let label: String
@@ -69,23 +69,23 @@ final class ModoStore {
     }
 
     private(set) var profiles: [Profile] = []
-    private(set) var hasHiddenDefaults = false     // hay modos de fábrica borrados que se pueden recuperar
+    private(set) var hasHiddenDefaults = false     // there are deleted factory modes that can be recovered
     private(set) var current: String?
     private(set) var phase: Phase = .idle
     /// Editor de perfiles abierto (nil = cerrado)
     var draft: Draft?
     private(set) var log: [String] = []
     private(set) var memory = MemoryUsage()
-    /// Apps que no se pudieron cerrar (suelen tener un diálogo de «guardar»): se ofrece forzarlas
+    /// Apps that couldn't be closed (they usually have a "save" dialog): forcing them is offered
     private(set) var stubborn = false
-    /// Limpieza de disco (nil = pantalla cerrada)
+    /// Disk cleaning (nil = screen closed)
     private(set) var cleanPhase: CleanPhase?
     var cleanItems: [CleanItem] = []
     private(set) var cleanManual: [ManualItem] = []
     private(set) var cleanLog: [String] = []
-    /// Lo que además hará el modo según la simulación (abrir apps, encender/apagar servicios…), ya sin colores de terminal
+    /// What else the mode will do according to the simulation (open apps, switch services on/off…), without terminal colors
     private(set) var previewDetails: [String] = []
-    /// Servicios de usuario detectados (etiqueta, activo) para elegirlos en el editor
+    /// User services detected (label, active) to choose from in the editor
     private(set) var services: [(label: String, running: Bool)] = []
 
     let scriptPath = ModoPaths.script
@@ -93,7 +93,7 @@ final class ModoStore {
 
     init() { ModoPaths.exportEnvironment() }
 
-    // MARK: - Carga y monitor
+    // MARK: - Loading and monitor
 
     func load() async {
         let result = await runScript(path: scriptPath, args: ["list", "--plain"])
@@ -115,9 +115,9 @@ final class ModoStore {
         current = (value?.isEmpty ?? true) ? nil : value
     }
 
-    // MARK: - Cambiar de modo: simular → confirmar → aplicar
+    // MARK: - Switching mode: simulate → confirm → apply
 
-    /// Primero simula (`--dry-run`) para decir qué apps se cerrarían; no toca nada.
+    /// Simulates first (`--dry-run`) to say which apps would be closed; it touches nothing.
     func preview(_ profile: String) async {
         guard phase == .idle || { if case .finished = phase { return true } else { return false } }() else { return }
         phase = .previewing(profile); log = []; stubborn = false
@@ -143,7 +143,7 @@ final class ModoStore {
         phase = .finished(profile, ok: result.status == 0)
     }
 
-    /// Detiene el modo actual (Ollama afinado, etc.) y reabre las apps que se cerraron.
+    /// Stops the current mode (tuned Ollama, etc.) and reopens the apps that were closed.
     func stopMode() async {
         phase = .working("detener"); log = []
         let result = await runScript(path: scriptPath, args: ["stop"]) { [weak self] line in self?.log.append(line) }
@@ -151,9 +151,9 @@ final class ModoStore {
         phase = .finished("detener", ok: result.status == 0)
     }
 
-    // MARK: - Limpieza de disco (botón aparte, no es un modo)
+    // MARK: - Disk cleaning (a separate button, not a mode)
 
-    /// Mide qué se puede borrar (no borra nada) y enseña la lista para elegir.
+    /// Measures what can be deleted (deletes nothing) and shows the list to choose from.
     func startCleanAudit() async {
         cleanPhase = .scanning; cleanItems = []; cleanManual = []; cleanLog = []
         let result = await runScript(path: scriptPath, args: ["clean", "--plain"])
@@ -194,7 +194,7 @@ final class ModoStore {
         let file = FileManager.default.fileExists(atPath: own.path) ? own : ModoPaths.engine.appending(path: "profiles/\(profile).zsh")
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/open")
-        process.arguments = ["-t", file.path]      // en el editor de texto de siempre, no en Xcode
+        process.arguments = ["-t", file.path]      // in the usual text editor, not Xcode
         try? process.run()
     }
 
@@ -203,16 +203,16 @@ final class ModoStore {
         NSWorkspace.shared.activateFileViewerSelecting([customDirectory])
     }
 
-    // MARK: - Lectura de la salida del script
+    // MARK: - Reading the script's output
 
-    /// `modo list --plain`: una línea por perfil, «nombre<TAB>descripción<TAB>default|custom»
+    /// `modo list --plain`: one line per profile, "name<TAB>description<TAB>default|custom"
     static func parseProfiles(_ lines: [String]) -> [Profile] {
         let all = lines.compactMap { line -> Profile? in
             let parts = line.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
             guard parts.count >= 2, !parts[0].isEmpty else { return nil }
             return Profile(id: parts[0], desc: L(parts[1]), custom: parts.count >= 3 && parts[2] == "custom")
         }
-        // un perfil propio con el nombre de uno por defecto es su versión editada: se muestra una sola vez
+        // a custom profile with the name of a default one is its edited version: it is shown only once
         let defaults = Set(all.filter { !$0.custom }.map(\.id))
         let overridden = Set(all.filter { $0.custom && defaults.contains($0.id) }.map(\.id))
         return all.compactMap { p in
@@ -222,21 +222,21 @@ final class ModoStore {
         }
     }
 
-    /// Líneas de la simulación que dicen qué más pasará (sin los códigos de color de la terminal)
+    /// Simulation lines that say what else will happen (without the terminal's color codes)
     static func parseDetails(_ lines: [String]) -> [String] {
         let clean = lines.map { $0.replacingOccurrences(of: "\u{1B}\\[[0-9;]*m", with: "", options: .regularExpression) }
         let keys = ["Abriendo:", "URL:", "Apagando servicio:", "Encendiendo servicio:", "Reabriría:", "Apagando simuladores", "Manteniendo el Mac despierto",
-                    "Opening:", "Stopping service:", "Starting service:", "Would reopen:", "Shutting down iOS simulators", "Keeping the Mac awake"]   // el motor habla español o inglés
+                    "Opening:", "Stopping service:", "Starting service:", "Would reopen:", "Shutting down iOS simulators", "Keeping the Mac awake"]   // the engine speaks Spanish or English
         return clean.filter { line in keys.contains { line.hasPrefix($0) } && !line.hasPrefix("Servicio ya") && !line.hasPrefix("Service already") }
     }
 
-    /// En la simulación, la línea «Cerrando: Mail, Safari» dice qué apps se cerrarían
+    /// In the simulation, the line "Cerrando: Mail, Safari" says which apps would be closed
     static func parseClosing(_ lines: [String]) -> [String] {
         guard let line = lines.first(where: { $0.hasPrefix("Cerrando:") || $0.hasPrefix("Closing:") }) else { return [] }
         return line.drop(while: { $0 != ":" }).dropFirst().split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
     }
 
-    // MARK: - Editor de perfiles
+    // MARK: - Profile editor
 
     var customDirectory: URL { root.appending(path: "profiles/custom") }
 
@@ -250,14 +250,14 @@ final class ModoStore {
 
     func newProfile() { draft = Draft(); Task { await loadServices() } }
 
-    /// Abre el perfil en el editor. Los perfiles por defecto se duplican como personalizados (así no se rompen los de fábrica).
+    /// Opens the profile in the editor. Default profiles are duplicated as custom ones (so the factory ones don't break).
     func editProfile(_ profile: Profile, duplicate: Bool = false) async {
         let result = await runScript(path: scriptPath, args: ["show", profile.id])
         var fields: [String: String] = [:]
         for line in result.lines { if let eq = line.firstIndex(of: "=") { fields[String(line[..<eq])] = String(line[line.index(after: eq)...]) } }
-        if profile.custom && fields["EDITOR"] != "1" { edit(profile.id); return }   // a mano: se abre en el editor de texto
+        if profile.custom && fields["EDITOR"] != "1" { edit(profile.id); return }   // by hand: it opens in the text editor
         let list: (String) -> String = { (fields[$0] ?? "").split(separator: "|").joined(separator: ", ") }
-        let editsDefault = (!profile.custom || profile.modifiesDefault) && !duplicate     // se edita el perfil por defecto con una versión propia del mismo nombre
+        let editsDefault = (!profile.custom || profile.modifiesDefault) && !duplicate     // the default profile is edited with a version of its own with the same name
         var d = Draft(originalID: (profile.custom && !duplicate) ? profile.id : nil, defaultID: editsDefault ? profile.id : nil,
                       id: (profile.custom && !duplicate) || editsDefault ? profile.id : profile.id + "-2", desc: fields["DESC"] ?? "",
                       keep: list("KEEP"), open: list("OPEN"), urls: list("URLS"),
@@ -288,7 +288,7 @@ final class ModoStore {
         } catch { d.error = L("No pude guardar: %@", error.localizedDescription); draft = d }
     }
 
-    /// Descarta tus cambios de un modo de fábrica: vuelve el original
+    /// Discards your changes to a factory mode: the original comes back
     func restoreOriginal() async {
         guard let d = draft, let old = d.originalID else { draft = nil; return }
         try? FileManager.default.removeItem(at: customDirectory.appending(path: "\(old).zsh"))
@@ -296,7 +296,7 @@ final class ModoStore {
         await load()
     }
 
-    /// Borra el modo que se está editando, sea de fábrica o tuyo. Los de fábrica solo se ocultan (se pueden recuperar).
+    /// Deletes the mode being edited, factory or yours. Factory ones are only hidden (they can be recovered).
     func deleteMode() async {
         guard let d = draft else { return }
         if let factory = d.defaultID {
@@ -309,25 +309,25 @@ final class ModoStore {
         await load()
     }
 
-    /// Trae de vuelta los modos de fábrica que borraste
+    /// Brings back the factory modes you deleted
     func recoverFactoryModes() async {
         _ = await runScript(path: scriptPath, args: ["unhide"])
         await load()
     }
 
-    /// Nombre de archivo seguro: minúsculas, números y guiones
+    /// Safe file name: lowercase, digits and hyphens
     static func slug(_ text: String) -> String {
         let folded = text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current).lowercased()
         let mapped = folded.map { $0.isLetter || $0.isNumber ? String($0) : "-" }.joined()
         return mapped.split(separator: "-").joined(separator: "-")
     }
 
-    /// Lista de nombres separados por comas → elementos limpios
+    /// Comma-separated list of names → clean items
     static func items(_ text: String) -> [String] {
         text.split(whereSeparator: { $0 == "," || $0 == "\n" }).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
     }
 
-    /// «a; b; c» → ["a", "b", "c"]. El «;» dentro de comillas no separa (p. ej. echo "a;b")
+    /// "a; b; c" → ["a", "b", "c"]. A ";" inside quotes doesn't split (e.g. echo "a;b")
     static func commands(_ text: String) -> [String] {
         var out: [String] = [], current = "", quote: Character? = nil
         for ch in text.replacingOccurrences(of: "\n", with: ";") {
@@ -340,17 +340,17 @@ final class ModoStore {
         return out.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
     }
 
-    /// Lo contrario: los comandos en una sola línea, que es lo que lee el motor
+    /// The reverse: the commands on a single line, which is what the engine reads
     static func joinCommands(_ list: [String]) -> String {
         list.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }.joined(separator: "; ")
     }
 
-    /// Texto zsh entre comillas dobles (se escapan \, ", $ y `)
+    /// zsh text in double quotes (\, ", $ and ` are escaped)
     static func quote(_ text: String) -> String {
         "\"" + text.map { "\\\"$`".contains($0) ? "\\\($0)" : String($0) }.joined() + "\""
     }
 
-    /// El archivo del perfil. La primera línea marca que lo generó la app (así se puede volver a abrir en el editor).
+    /// The profile file. The first line marks that the app generated it (so it can be reopened in the editor).
     static func render(_ d: Draft, id: String) -> String {
         let arr: (String) -> String = { "(" + items($0).map(quote).joined(separator: " ") + ")" }
         var out = """
@@ -365,7 +365,7 @@ final class ModoStore {
         KEEP_AWAKE=\(d.keepAwake ? 1 : 0)
 
         """
-        // Un solo on_start y un solo on_leave, armados con lo que haya activado
+        // A single on_start and a single on_leave, built from whatever is turned on
         var start: [String] = [], leave: [String] = []
         let oneLine: (String) -> String = { $0.replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces) }
         let runStart = oneLine(d.runOnStart), runLeave = oneLine(d.runOnLeave)

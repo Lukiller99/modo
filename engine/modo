@@ -1,34 +1,34 @@
 #!/bin/zsh
-# modo — cambia el Mac entre "modos" (correo, juegos, dev...) cerrando lo que sobra y abriendo lo que toca.
-# Uso:  modo list | modo status | modo show <perfil> | modo <perfil> [--dry-run] [--hard] | modo stop (detiene y reabre tus apps) | modo restore
-#       modo services [--plain] | modo services on|off <servicio>   (servicios de launchd: p. ej. el runner de GitHub Actions)
-# Un perfil puede declarar SERVICES_ON=(...) y SERVICES_OFF=(...) con etiquetas de launchd: al entrar al modo se encienden / apagan.
-#   --dry-run  solo muestra qué haría, sin tocar nada
-#   --hard     fuerza el cierre (kill) de lo que no cierre solo; puede perder trabajo sin guardar
+# modo — switches the Mac between "modes" (mail, games, dev...) closing what isn't needed and opening what is.
+# Usage: modo list | modo status | modo show <profile> | modo <profile> [--dry-run] [--hard] | modo stop (stops and reopens your apps) | modo restore
+#       modo services [--plain] | modo services on|off <service>   (launchd services: e.g. the GitHub Actions runner)
+# A profile can declare SERVICES_ON=(...) and SERVICES_OFF=(...) with launchd labels: entering the mode switches them on / off.
+#   --dry-run  only shows what it would do, touching nothing
+#   --hard     forces the quit (kill) of whatever doesn't close on its own; may lose unsaved work
 
 SCRIPT="${0:A}"
 ROOT="${SCRIPT:h}"
-# ROOT = el motor (perfiles por defecto y lib/). DATA = lo que es del usuario (perfiles propios, keep.txt, estado).
-# Dentro de Modo.app la app pone MODO_HOME=~/Library/Application Support/Modo; si no está, todo vive junto en ROOT.
+# ROOT = the engine (default profiles and lib/). DATA = what belongs to the user (own profiles, keep.txt, state).
+# Inside Modo.app the app sets MODO_HOME=~/Library/Application Support/Modo; if it isn't set, everything lives together in ROOT.
 DATA="${MODO_HOME:-$ROOT}"
 mkdir -p "$DATA" 2>/dev/null
-PROFILES="$ROOT/profiles"        # perfiles por defecto (normal, codemode, gamemode)
-CUSTOM="$DATA/profiles/custom"     # perfiles que crea el usuario (desde la app o a mano)
+PROFILES="$ROOT/profiles"        # default profiles (normal, codemode, gamemode)
+CUSTOM="$DATA/profiles/custom"     # profiles created by the user (from the app or by hand)
 
-# Apps que NUNCA se cierran: solo Finder y Modo. Todo lo demás (también Claude) se cierra, salvo lo que esté en la lista del modo (KEEP / OPEN) o en keep.txt.
-# Para conservar más apps en todos los modos, añádelas a keep.txt (una por línea).
+# Apps that are NEVER closed: only Finder and Modo. Everything else (Claude too) is closed, except what is in the mode's list (KEEP / OPEN) or in keep.txt.
+# To keep more apps in every mode, add them to keep.txt (one per line).
 ALWAYS_KEEP=(com.apple.finder local.modo)
 KEEP_FILE="$DATA/keep.txt"
-[[ -f "$KEEP_FILE" || ! -f "$ROOT/keep.txt" ]] || cp "$ROOT/keep.txt" "$KEEP_FILE" 2>/dev/null   # plantilla la primera vez
-RESTORE_FILE="$DATA/.restore"   # apps que cerró modo; se reabren con `modo stop` / `modo restore`
+[[ -f "$KEEP_FILE" || ! -f "$ROOT/keep.txt" ]] || cp "$ROOT/keep.txt" "$KEEP_FILE" 2>/dev/null   # template the first time
+RESTORE_FILE="$DATA/.restore"   # apps that modo closed; they are reopened with `modo stop` / `modo restore`
 user_keep() { [[ -f "$KEEP_FILE" ]] && sed -e 's/#.*$//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' "$KEEP_FILE" | grep -v '^$'; true; }
 
 c_bold=$'\e[1m'; c_dim=$'\e[2m'; c_red=$'\e[31m'; c_grn=$'\e[32m'; c_ylw=$'\e[33m'; c_off=$'\e[0m'
-source "$ROOT/lib/i18n.zsh"   # t(): mensajes en español o inglés
+source "$ROOT/lib/i18n.zsh"   # t(): messages in Spanish or English
 
 
-# ---- Servicios (LaunchAgents de usuario: runner de GitHub Actions, etc.) ----
-SERVICES_FILE="$DATA/.services"   # servicios que apagó modo; se vuelven a encender con `modo stop` / `modo restore`
+# ---- Services (user LaunchAgents: GitHub Actions runner, etc.) ----
+SERVICES_FILE="$DATA/.services"   # services that modo switched off; they are switched back on with `modo stop` / `modo restore`
 UIDN=$(id -u)
 svc_valid()   { [[ -n "$1" && "$1" != *[^A-Za-z0-9._-]* ]]; }
 svc_plist()   { local f; for f in "$HOME/Library/LaunchAgents/$1.plist" "/Library/LaunchAgents/$1.plist"; do [[ -f "$f" ]] && { print -r -- "$f"; return 0 }; done; return 1 }
@@ -37,7 +37,7 @@ svc_running() { launchctl list "$1" 2>/dev/null | grep -q '"PID"' }
 svc_forget()  { [[ -f "$SERVICES_FILE" ]] && { grep -vxF -- "$1" "$SERVICES_FILE" > "$SERVICES_FILE.tmp"; mv "$SERVICES_FILE.tmp" "$SERVICES_FILE"; [[ -s "$SERVICES_FILE" ]] || rm -f "$SERVICES_FILE"; }; return 0 }
 svc_ci_busy() { [[ "$1" == actions.runner.* ]] && pgrep -f 'Runner\.Worker' >/dev/null }
 
-# svc_off <etiqueta> <dry> <hard>
+# svc_off <label> <dry> <hard>
 svc_off() {
   local s="$1" dry="$2" hard="$3"
   svc_valid "$s" || { echo "  ${c_red}$(t "nombre de servicio no válido"): '$s'${c_off}"; return 1 }
@@ -65,7 +65,7 @@ svc_on() {
   svc_running "$s" && svc_forget "$s" || echo "  ${c_ylw}$(t "no pude confirmar que") '$s' $(t "arrancó")${c_off}"
 }
 
-# Servicios de usuario que no son de Apple: etiqueta<TAB>running|stopped
+# Non-Apple user services: label<TAB>running|stopped
 list_services() {
   local f label
   for f in "$HOME"/Library/LaunchAgents/*.plist(N); do
@@ -74,13 +74,13 @@ list_services() {
   done
 }
 
-# Servicios que un modo apagó (se reencienden al detener el modo)
+# Services a mode switched off (switched back on when the mode is stopped)
 restore_services() {
   [[ -s "$SERVICES_FILE" ]] || return 0
   local s; for s in ${(f)"$(<"$SERVICES_FILE")"}; do svc_on "$s" 0; done
 }
 
-# Imprime "bundleID<TAB>nombre" por cada app visible abierta
+# Prints "bundleID<TAB>name" for each visible open app
 running_apps() {
   local out ids names
   out=$(osascript -e 'tell application "System Events" to get {bundle identifier, name} of (processes where background only is false)' 2>/dev/null) || return
@@ -89,7 +89,7 @@ running_apps() {
   for (( i=1; i<=n; i++ )); do print -r -- "${all[i]}"$'\t'"${all[i+n]}"; done
 }
 
-# Convierte nombres de app a bundle IDs (los IDs literales pasan tal cual)
+# Converts app names to bundle IDs (literal IDs pass through as they are)
 to_ids() {
   local x id
   for x in "$@"; do
@@ -101,11 +101,11 @@ to_ids() {
 
 in_list() { local needle="$1"; shift; local x; for x in "$@"; do [[ "$x" == "$needle" ]] && return 0; done; return 1; }
 
-# Modos de fábrica que el usuario borró (se ocultan; se pueden recuperar con `modo unhide`)
+# Factory modes the user deleted (hidden; they can be recovered with `modo unhide`)
 HIDDEN="$DATA/.hidden"
 is_hidden() { [[ -f "$HIDDEN" ]] && grep -qxF -- "$1" "$HIDDEN"; }
 
-# Ruta del archivo de un perfil (personalizado primero, luego por defecto); vacío si no existe o se borró
+# Path of a profile's file (custom first, then default); empty if it doesn't exist or was deleted
 profile_file() {
   [[ -f "$CUSTOM/$1.zsh" ]] && { print -r -- "$CUSTOM/$1.zsh"; return }
   [[ -f "$PROFILES/$1.zsh" ]] && ! is_hidden "$1" && print -r -- "$PROFILES/$1.zsh"
@@ -140,7 +140,7 @@ apply() {
   local file; file=$(profile_file "$name")
   [[ -n "$file" ]] || { echo "${c_red}$(t "No existe el modo") '$name'.${c_off}"; echo; list_profiles; exit 1; }
 
-  # Si venimos de otro modo que tenga on_leave (p. ej. "ia"), límpialo antes de cambiar
+  # If we come from another mode that has on_leave (e.g. "ia"), clean it up before switching
   if [[ -f "$DATA/.current" ]]; then
     local prev; prev=$(<"$DATA/.current")
     local pf; pf=$(profile_file "$prev")
@@ -159,7 +159,7 @@ apply() {
   (( dry )) && echo "${c_ylw}[dry-run] $(t "no se toca nada")${c_off}"
   echo "${c_bold}▶ $(t "Modo:") $name${c_off} ${c_dim}— $DESC${c_off}"
 
-  # 1) cerrar lo que no pertenece al modo
+  # 1) close what doesn't belong to the mode
   local app bid ukeep=(${(f)"$(user_keep)"}) protected=(${(f)"$(to_ids "${ALWAYS_KEEP[@]}" "${ukeep[@]}" "${KEEP[@]}" "${OPEN[@]}")"}) to_quit=() quit_ids=()
   while IFS=$'\t' read -r bid app; do
     [[ -z "$bid" ]] && continue
@@ -169,12 +169,12 @@ apply() {
   if (( ${#to_quit} )); then
     echo "${c_red}$(t "Cerrando:")${c_off} ${(j:, :)to_quit}"
     if (( ! dry )); then
-      # apuntar lo que se cierra para poder reabrirlo después (se acumula entre modos)
+      # note what is closed so it can be reopened later (accumulates across modes)
       local i; for i in {1..${#quit_ids}}; do print -r -- "${quit_ids[i]}"$'\t'"${to_quit[i]}" >> "$RESTORE_FILE"; done
       sort -u -o "$RESTORE_FILE" "$RESTORE_FILE"
       for bid in "${quit_ids[@]}"; do osascript -e "tell application id \"$bid\" to quit" >/dev/null 2>&1 & done
       wait; sleep 3
-      # lo que siga vivo (apps con diálogos de "guardar", etc.)
+      # whatever is still alive (apps with "save" dialogs, etc.)
       local still=()
       while IFS=$'\t' read -r bid app; do in_list "$bid" "${quit_ids[@]}" && still+=("$app"); done < <(running_apps)
       if (( ${#still} )); then
@@ -190,7 +190,7 @@ apply() {
     echo "${c_grn}$(t "Nada que cerrar.")${c_off}"
   fi
 
-  # 1b) modo "normal": volver a lo de siempre (reabrir las apps que cerró otro modo y encender sus servicios)
+  # 1b) "normal" mode: back to the usual (reopen the apps another mode closed and switch its services on)
   if (( RESTORE_APPS )); then
     if (( dry )); then echo "${c_grn}$(t "Reabriría:")${c_off} $(t "las apps y servicios que cerró el modo anterior")"
     else restore_services; restore_apps; fi
@@ -208,12 +208,12 @@ apply() {
   done
   (( ${#SIMS} )) && { (( dry )) || open -a Simulator; }
 
-  # 2b) servicios (apagar los que estorban en este modo, encender los que hacen falta)
+  # 2b) services (switch off the ones that get in the way in this mode, switch on the ones that are needed)
   local svc
   for svc in "${SERVICES_OFF[@]}"; do svc_off "$svc" $dry $hard; done
   for svc in "${SERVICES_ON[@]}"; do svc_on "$svc" $dry; done
 
-  # 3) abrir apps y URLs
+  # 3) open apps and URLs
   for app in "${OPEN[@]}"; do
     echo "${c_grn}$(t "Abriendo:")${c_off} $app"
     (( dry )) || open -a "$app" 2>/dev/null || echo "  ${c_red}$(t "no encontré") '$app'${c_off}"
@@ -240,7 +240,7 @@ apply() {
   echo "${c_grn}✔ $(t "listo")${c_off}"
 }
 
-# Reabre (en segundo plano) las apps que cerró modo
+# Reopens (in the background) the apps modo closed
 restore_apps() {
   [[ -s "$RESTORE_FILE" ]] || { echo "$(t "No hay apps que reabrir.")"; rm -f "$RESTORE_FILE"; return; }
   local running bid app; running=$(running_apps | cut -f1)
@@ -258,23 +258,23 @@ case "${1:-}" in
   ""|-h|--help|help) usage ;;
   clean) shift; clean_cmd "$@" ;;
   list)
-    if [[ "${2:-}" == "--plain" ]]; then   # formato para la app: nombre<TAB>descripción<TAB>default|custom
+    if [[ "${2:-}" == "--plain" ]]; then   # format for the app: name<TAB>description<TAB>default|custom
       for f in "$PROFILES"/*.zsh(N); do is_hidden "${f:t:r}" && continue; print -r -- "${f:t:r}"$'\t'"$(zsh -c "source '$f'; print -r -- \$DESC")"$'\t'default; done
       for f in "$CUSTOM"/*.zsh(N); do print -r -- "${f:t:r}"$'\t'"$(zsh -c "source '$f'; print -r -- \$DESC")"$'\t'custom; done
     else list_profiles; fi ;;
-  hide)   # borrar un modo de fábrica: se oculta (el archivo no se toca) y `modo unhide` lo recupera
+  hide)   # delete a factory mode: it is hidden (the file isn't touched) and `modo unhide` recovers it
     [[ -f "$PROFILES/${2:-}.zsh" ]] || { echo "$(t "No hay un modo de fábrica llamado") '${2:-}'."; exit 1; }
     mkdir -p "$DATA"; is_hidden "$2" || print -r -- "$2" >> "$HIDDEN"; echo "$(t "oculto:") $2" ;;
   unhide) rm -f "$HIDDEN"; echo "$(t "Modos de fábrica recuperados.")" ;;
   hidden) [[ -f "$HIDDEN" ]] && cat "$HIDDEN" || true ;;
-  show)   # campos de un perfil para el editor de la app: CLAVE=valor (listas separadas por «|»); EDITOR=1 si lo generó la app
+  show)   # fields of a profile for the app's editor: KEY=value (lists separated by "|"); EDITOR=1 if the app generated it
     f=$(profile_file "${2:-}"); [[ -n "$f" ]] || { echo "$(t "No existe el modo") '${2:-}'."; exit 1; }
     zsh -c "ROOT='$ROOT'; DATA='$DATA'; typeset -ga KEEP OPEN URLS SERVICES_ON SERVICES_OFF; DESC=''; KEEP=(); OPEN=(); URLS=(); SERVICES_ON=(); SERVICES_OFF=(); SHUTDOWN_SIMS=1; KEEP_AWAKE=0; source '$f'
       print -r -- \"DESC=\$DESC\"; print -r -- \"KEEP=\${(j:|:)KEEP}\"; print -r -- \"OPEN=\${(j:|:)OPEN}\"; print -r -- \"URLS=\${(j:|:)URLS}\"; print -r -- \"SERVICES_ON=\${(j:|:)SERVICES_ON}\"; print -r -- \"SERVICES_OFF=\${(j:|:)SERVICES_OFF}\"
       print -r -- \"KEEP_AWAKE=\$KEEP_AWAKE\"; print -r -- \"SHUTDOWN_SIMS=\$SHUTDOWN_SIMS\"; print -r -- \"OLLAMA=\${MODO_OLLAMA:-}\"; print -r -- \"FREEOLLAMA=\${MODO_FREE_OLLAMA:-}\"; print -r -- \"MUTE=\${MODO_MUTE:-}\"; print -r -- \"RUN_START=\${MODO_RUN_START:-}\"; print -r -- \"RUN_LEAVE=\${MODO_RUN_LEAVE:-}\"" 
     grep -q '^# modo:editor' "$f" && echo "EDITOR=1" || echo "EDITOR=0"
     [[ "$f" == $CUSTOM/* ]] && echo "KIND=custom" || echo "KIND=default" ;;
-  stop)   # detiene lo que arrancó el modo actual (estudio, Ollama afinado...) sin cambiar a otro
+  stop)   # stops what the current mode started (study, tuned Ollama...) without switching to another
     if [[ -f "$DATA/.current" ]]; then
       prev=$(<"$DATA/.current")
       pf=$(profile_file "$prev")
@@ -285,8 +285,8 @@ case "${1:-}" in
     else echo "$(t "No hay ningún modo activo.")"; fi
     restore_services; restore_apps ;;
   restore) restore_services; restore_apps ;;
-  autostart)   # abre la app de Modo al iniciar sesión (LaunchAgent local.modo.autostart)
-    AGENT="$HOME/Library/LaunchAgents/local.modo.autostart.plist"; APP="$ROOT/ModoApp/Modo.app"; [[ "$ROOT" == *.app/* ]] && APP="${ROOT%%.app/*}.app"   # dentro de Modo.app, la propia app
+  autostart)   # opens the Modo app at login (local.modo.autostart LaunchAgent)
+    AGENT="$HOME/Library/LaunchAgents/local.modo.autostart.plist"; APP="$ROOT/ModoApp/Modo.app"; [[ "$ROOT" == *.app/* ]] && APP="${ROOT%%.app/*}.app"   # inside Modo.app, the app itself
     case "${2:-status}" in
       on)
         [[ -d "$APP" ]] || { echo "${c_red}$(t "No encuentro") $APP${c_off}"; exit 1; }

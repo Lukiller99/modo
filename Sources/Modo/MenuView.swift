@@ -1,8 +1,8 @@
 import ModoKit
 import SwiftUI
 
-/// Widget «Modos» (el rayo de la barra de menú): cabecera → modos → acciones.
-/// Las pantallas de confirmar y de trabajo reemplazan el contenido. Editar modos vive en el Panel de control; limpiar disco, en el widget Disco.
+/// "Modes" widget (the bolt in the menu bar): header → modes → actions.
+/// The confirm and working screens replace the content. Editing modes lives in the Control panel; cleaning the disk, in the Disk widget.
 struct MenuView: View {
     let store: ModoStore
 
@@ -159,9 +159,9 @@ struct MenuView: View {
     }
 }
 
-// MARK: - Piezas de la pantalla de inicio
+// MARK: - Home screen pieces
 
-/// Una fila de la lista de modos: icono, nombre, descripción y menú de edición
+/// A row of the modes list: icon, name, description and edit menu
 private struct ModeRow: View {
     let profile: ModoStore.Profile
     let active: Bool
@@ -173,7 +173,7 @@ private struct ModeRow: View {
     let canDuplicate: Bool
     @State private var hovering = false
 
-    /// «Game mode: cierra todo…» → «Cierra todo…» (el nombre ya está arriba)
+    /// "Game mode: closes everything…" → "Closes everything…" (the name is already above)
     static func shortDesc(_ desc: String, name: String) -> String {
         guard let colon = desc.firstIndex(of: ":"), desc[..<colon].count <= name.count + 4 else { return desc }
         let rest = desc[desc.index(after: colon)...].trimmingCharacters(in: .whitespaces)
@@ -215,7 +215,7 @@ private struct ModeRow: View {
     }
 }
 
-/// Una línea de «Además hará»: «Encendiendo servicio: actions.runner.X» → título + detalle corto
+/// A line of "It will also": "Starting service: actions.runner.X" → title + short detail
 private struct DetailLine: View {
     let raw: String
 

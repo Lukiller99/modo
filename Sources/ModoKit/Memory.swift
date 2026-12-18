@@ -8,7 +8,7 @@ public struct MemoryUsage: Equatable, Sendable {
     public var fraction: Double { totalGB > 0 ? min(usedGB / totalGB, 1) : 0 }
 }
 
-/// Memoria usada, calculada como Monitor de Actividad (app + cableada + comprimida).
+/// Memory used, computed like Activity Monitor (app + wired + compressed).
 public func readMemoryUsage() -> MemoryUsage? {
     var stats = vm_statistics64()
     var count = mach_msg_type_number_t(MemoryLayout<vm_statistics64>.size / MemoryLayout<integer_t>.size)

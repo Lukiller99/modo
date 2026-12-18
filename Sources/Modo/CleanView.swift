@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Pantalla de «Limpiar disco»: mide, deja elegir qué borrar y muestra el resultado.
+/// "Clean disk" screen: measures, lets you choose what to delete and shows the result.
 struct CleanView: View {
     let store: ModoStore
 
@@ -31,7 +31,7 @@ struct CleanView: View {
         }
     }
 
-    // MARK: - Lista para elegir
+    // MARK: - List to choose from
 
     @ViewBuilder
     private var ready: some View {
@@ -53,7 +53,7 @@ struct CleanView: View {
         }
     }
 
-    /// Resumen: cuánto se liberaría con lo marcado
+    /// Summary: how much would be freed with what is checked
     private var summary: some View {
         HStack(spacing: 12) {
             IconBadge(symbol: "sparkles", tint: Theme.accent, size: 44)
@@ -65,7 +65,7 @@ struct CleanView: View {
         }.card()
     }
 
-    /// Casilla de una categoría, buscada por su id (no por posición: la lista puede vaciarse mientras se dibuja)
+    /// Checkbox of a category, looked up by its id (not by position: the list can empty out while drawing)
     private func selection(_ id: String) -> Binding<Bool> {
         Binding(get: { store.cleanItems.first { $0.id == id }?.selected ?? false },
                 set: { value in if let i = store.cleanItems.firstIndex(where: { $0.id == id }) { store.cleanItems[i].selected = value } })

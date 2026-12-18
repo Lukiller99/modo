@@ -4,11 +4,11 @@ import IOKit
 import ModoKit
 import Observation
 
-// MARK: - Acceso al SMC (el chip que maneja ventiladores y sensores)
+// MARK: - SMC access (the chip that drives fans and sensors)
 //
-// Leer es libre: cualquier app puede. Escribir (cambiar la velocidad) exige administrador, así que
-// la app nunca escribe por su cuenta: llama a su propio ejecutable con `--fan-helper` vía el diálogo
-// de contraseña de macOS, y ese ayudante valida todo antes de tocar nada.
+// Reading is free: any app can. Writing (changing the speed) requires an administrator, so
+// the app never writes on its own: it calls its own executable with `--fan-helper` through the macOS
+// password dialog, and that helper validates everything before touching anything.
 
 private struct SMCVersion { var major: UInt8 = 0, minor: UInt8 = 0, build: UInt8 = 0, reserved: UInt8 = 0, release: UInt16 = 0 }
 private struct SMCPLimit { var version: UInt16 = 0, length: UInt16 = 0, cpu: UInt32 = 0, gpu: UInt32 = 0, mem: UInt32 = 0 }
@@ -46,7 +46,7 @@ final class SMC {
         return status == KERN_SUCCESS && output.result == 0 ? output : nil
     }
 
-    /// Lee una clave: devuelve sus bytes tal como los guarda el chip
+    /// Reads a key: returns its bytes exactly as the chip stores them
     func read(_ key: String) -> [UInt8]? {
         var info = SMCKeyData(); info.key = fourCC(key); info.data8 = 9
         guard let described = call(info) else { return nil }
@@ -56,8 +56,8 @@ final class SMC {
         return Array(all.prefix(Int(described.keyInfo.dataSize)))
     }
 
-    /// Claves de temperatura por tipo: Tp*/Te* son los núcleos de la CPU (rendimiento y eficiencia) y Tg* la GPU.
-    /// Se enumeran las claves del chip una sola vez; solo se guardan las que devuelven un número decimal.
+    /// Temperature keys by kind: Tp*/Te* are the CPU cores (performance and efficiency) and Tg* the GPU.
+    /// The chip's keys are enumerated only once; only the ones that return a decimal number are kept.
     func temperatureKeys() -> (cpu: [String], gpu: [String]) {
         guard let raw = read("#KEY"), raw.count == 4 else { return ([], []) }
         let count = raw.reduce(UInt32(0)) { ($0 << 8) | UInt32($1) }
@@ -79,7 +79,7 @@ final class SMC {
     }
     func readByte(_ key: String) -> UInt8? { read(key)?.first }
 
-    /// Escribe bytes en una clave (solo funciona como administrador)
+    /// Writes bytes to a key (only works as an administrator)
     @discardableResult
     func write(_ key: String, bytes: [UInt8]) -> Bool {
         guard bytes.count <= 32, !bytes.isEmpty else { return false }
@@ -103,12 +103,12 @@ struct FanInfo: Identifiable, Equatable {
     var maxRPM: Double
     var manual: Bool
     var id: Int { index }
-    /// 0…1 respecto al máximo del ventilador
+    /// 0…1 relative to the fan's maximum
     var fraction: Double { maxRPM > 0 ? min(max(rpm / maxRPM, 0), 1) : 0 }
 }
 
 enum FanReader {
-    /// Nombre de la clave de modo: cambia según el chip (F0md en Apple Silicon reciente, F0Md en otros)
+    /// Name of the mode key: it changes with the chip (F0md on recent Apple Silicon, F0Md on others)
     static func modeKey(_ smc: SMC, _ i: Int) -> String? {
         ["F\(i)md", "F\(i)Md"].first { smc.readByte($0) != nil }
     }
@@ -123,17 +123,17 @@ enum FanReader {
     }
 }
 
-// MARK: - Ayudante que corre como administrador
+// MARK: - Helper that runs as an administrator
 
 enum FanHelper {
-    /// Se llama al arrancar: si el programa se abrió con `--fan-helper …`, hace solo eso y sale.
+    /// Called at launch: if the program was opened with `--fan-helper …`, it does only that and exits.
     static func runIfRequested() {
         let args = CommandLine.arguments
         guard args.count >= 3, args[1] == "--fan-helper" else { return }
         exit(run(Array(args.dropFirst(2))))
     }
 
-    /// `auto <ventilador>` | `set <ventilador> <rpm>`; con `--dry` solo comprueba, sin tocar nada
+    /// `auto <fan>` | `set <fan> <rpm>`; with `--dry` it only checks, touching nothing
     static func run(_ args: [String]) -> Int32 {
         func fail(_ text: String) -> Int32 { print("ERROR \(text)"); return 2 }
         let dry = args.contains("--dry")
@@ -151,14 +151,14 @@ enum FanHelper {
             print("OK automático")
             return 0
         case "set":
-            // Siempre dentro del rango que el propio ventilador declara
+            // Always within the range the fan itself declares
             guard words.count >= 3, let rpm = Int(words[2]), Double(rpm) >= fan.minRPM, Double(rpm) <= fan.maxRPM else {
                 return fail("velocidad fuera del rango \(Int(fan.minRPM))–\(Int(fan.maxRPM))")
             }
             if dry { print("OK pondría \(rpm) RPM"); return 0 }
             guard smc.write(modeKey, bytes: [1]) else { return fail(L("no se pudo pasar a manual")) }
             guard smc.writeFloat("F\(index)Tg", Double(rpm)) else {
-                smc.write(modeKey, bytes: [0])                 // si falla el objetivo, no dejar el ventilador a medias
+                smc.write(modeKey, bytes: [0])                 // if the target fails, don't leave the fan half-set
                 return fail(L("no se pudo fijar la velocidad"))
             }
             print("OK \(rpm) RPM")
@@ -169,12 +169,12 @@ enum FanHelper {
     }
 }
 
-// MARK: - Control desde la app
+// MARK: - Control from the app
 
-/// Cambia la velocidad del ventilador. Hay dos caminos:
-///  1. Acceso activado (una sola vez): una copia del ayudante, propiedad de root, que `sudo` deja ejecutar sin contraseña.
-///     Es una copia aparte, protegida, para que nadie pueda cambiar lo que se ejecuta como administrador.
-///  2. Sin activar: pide la contraseña con el diálogo de macOS cada vez.
+/// Changes the fan speed. There are two paths:
+///  1. Access enabled (once): a copy of the helper, owned by root, which `sudo` lets run without a password.
+///     It is a separate, protected copy, so nobody can change what runs as an administrator.
+///  2. Not enabled: asks for the password with the macOS dialog every time.
 @MainActor
 @Observable
 final class FanController {
@@ -194,7 +194,7 @@ final class FanController {
     func setSpeed(_ rpm: Int, fan: Int, done: @escaping @MainActor () -> Void) { change("set \(fan) \(rpm)", done: done) }
     func setAutomatic(fan: Int, done: @escaping @MainActor () -> Void) { change("auto \(fan)", done: done) }
 
-    // MARK: Cambiar la velocidad
+    // MARK: Changing the speed
 
     private func change(_ arguments: String, done: @escaping @MainActor () -> Void) {
         guard !busy, let exe = Bundle.main.executablePath else { return }
@@ -204,7 +204,7 @@ final class FanController {
             var result: (Int32, String)
             if usePasswordless {
                 result = await Self.shell("/usr/bin/sudo", ["-n", Self.installedBinary, "--fan-helper"] + arguments.split(separator: " ").map(String.init))
-                // Si el acceso quedó viejo o roto, se vuelve a pedir la contraseña en vez de fallar
+                // If the access went stale or broke, the password is asked for again instead of failing
                 if result.0 != 0 && !result.1.hasPrefix("ERROR") { result = await Self.asAdmin("\(Self.quote(exe)) --fan-helper \(arguments)") }
             } else {
                 result = await Self.asAdmin("\(Self.quote(exe)) --fan-helper \(arguments)")
@@ -216,7 +216,7 @@ final class FanController {
         }
     }
 
-    // MARK: Activar / desactivar el acceso sin contraseña (pide la contraseña una sola vez)
+    // MARK: Enable / disable passwordless access (asks for the password only once)
 
     func enablePasswordless() {
         guard !busy, let exe = Bundle.main.executablePath else { return }
@@ -230,7 +230,7 @@ final class FanController {
             "cp \(Self.quote(exe)) \(bin).new",
             "chown root:wheel \(bin).new", "chmod 755 \(bin).new", "mv -f \(bin).new \(bin)",
             "printf '%s\\n' '\(user) ALL=(root) NOPASSWD: \(bin) --fan-helper *' > \(tmp)",
-            "/usr/sbin/visudo -cf \(tmp)",                       // si el archivo no es válido, no se instala (no se rompe sudo)
+            "/usr/sbin/visudo -cf \(tmp)",                       // if the file isn't valid, it isn't installed (sudo doesn't break)
             "install -m 440 -o root -g wheel \(tmp) \(Self.sudoersFile)",
             "rm -f \(tmp)",
         ].joined(separator: "; ")
@@ -260,10 +260,10 @@ final class FanController {
     private nonisolated static func friendly(_ output: String) -> String {
         if output.contains("-128") || output.localizedCaseInsensitiveContains("cancel") { return L("Cancelado: no se cambió nada.") }
         let clean = output.replacingOccurrences(of: "ERROR ", with: "").trimmingCharacters(in: .whitespacesAndNewlines)
-        return clean.isEmpty ? L("No se pudo completar.") : L(clean)   // el ayudante (otro proceso) habla en español: se traduce aquí
+        return clean.isEmpty ? L("No se pudo completar.") : L(clean)   // the helper (another process) speaks Spanish: it is translated here
     }
 
-    /// Ejecuta una orden como administrador con el diálogo de contraseña de macOS
+    /// Runs a command as an administrator with the macOS password dialog
     private nonisolated static func asAdmin(_ shell: String) async -> (Int32, String) {
         let escaped = shell.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
         return await Self.shell("/usr/bin/osascript", ["-e", "do shell script \"\(escaped)\" with administrator privileges"])
@@ -290,28 +290,28 @@ enum FanProfile: String {
     case automatico, curva
 }
 
-/// Perfil «Curva»: el usuario dibuja qué velocidad quiere a cada temperatura (cinco puntos que se arrastran) y la app
-/// la sigue leyendo la temperatura media del chip (la misma «Chip (media)» que enseña el panel).
-///  · sube de inmediato cuando la curva pide más y baja poco a poco, para que el ventilador no vaya y venga;
-///  · opcionalmente, por debajo del primer punto lo dirige el Mac (ventilador en automático) y la curva solo actúa al pasarlo;
-///  · seguridad fija: si el punto más caliente del chip llega a `safetyTemp`, el ventilador va al máximo, diga lo que diga la curva.
-/// Hace falta el acceso sin contraseña (si no, cada ajuste pediría la contraseña).
+/// "Curve" profile: the user draws what speed they want at each temperature (five draggable points) and the app
+/// follows it, reading the chip's average temperature (the same "Chip (average)" the panel shows).
+///  · it rises immediately when the curve asks for more and falls gradually, so the fan doesn't go back and forth;
+///  · optionally, below the first point the Mac drives it (fan on automatic) and the curve only acts once it is passed;
+///  · fixed safety: if the chip's hottest point reaches `safetyTemp`, the fan goes to maximum, whatever the curve says.
+/// Passwordless access is required (otherwise every adjustment would ask for the password).
 @MainActor
 @Observable
 final class FanProfiles {
     static let shared = FanProfiles()
     private(set) var active: FanProfile
     private(set) var curve: FanCurve
-    /// «Automático por debajo del primer punto»: la curva solo actúa al pasar de esa temperatura
+    /// "Automatic below the first point": the curve only acts once it passes that temperature
     private(set) var autoBelow: Bool
     private(set) var targetRPM: Int?
     private(set) var notice: String?
-    /// true mientras la curva está mandando; false = en espera (con `autoBelow`, mientras el chip está por debajo del primer punto)
+    /// true while the curve is in charge; false = on standby (with `autoBelow`, while the chip is below the first point)
     private(set) var engaged = false
-    /// true cuando la seguridad fuerza el máximo
+    /// true when safety forces the maximum
     private(set) var safety = false
     private var calmSince: Date?
-    private var level = 0.0                 // 0…1 dentro del rango del ventilador; sube de golpe y baja despacio
+    private var level = 0.0                 // 0…1 within the fan's range; jumps up at once and comes down slowly
     private var smoothed: Double?
     private var lastStep = Date.distantPast
     private let key = "fan.profile"
@@ -319,33 +319,33 @@ final class FanProfiles {
     private let versionKey = "fan.curve.version"
     private let belowKey = "fan.curve.autoBelow"
 
-    /// Por seguridad, a esta temperatura el ventilador va al máximo
-    static let safetyTemp = 100.0       // se mide en el punto más caliente del chip, no en la media
-    static let stepSeconds = 4.0            // cada cuánto decide
-    static let coolDownStep = 0.05          // cuánto puede bajar el nivel en cada decisión (de 0 a 1)
-    static let releaseMargin = 3.0          // grados por debajo del primer punto para soltar el control (evita ir y venir)
+    /// For safety, at this temperature the fan goes to maximum
+    static let safetyTemp = 100.0       // measured at the chip's hottest point, not the average
+    static let stepSeconds = 4.0            // how often it decides
+    static let coolDownStep = 0.05          // how much the level can drop on each decision (from 0 to 1)
+    static let releaseMargin = 3.0          // degrees below the first point to release control (avoids going back and forth)
 
     init() {
         let defaults = UserDefaults.standard
-        active = FanProfile(rawValue: defaults.string(forKey: key) ?? "") ?? .automatico     // «freeze» (versiones anteriores) pasa a automático
-        // Hasta la versión 0.5 la curva seguía el punto más caliente del chip; ahora sigue la media. Una curva guardada
-        // con el criterio antiguo quedaría muy suave, así que se descarta y se vuelve al ajuste de fábrica.
+        active = FanProfile(rawValue: defaults.string(forKey: key) ?? "") ?? .automatico     // "freeze" (earlier versions) becomes automatic
+        // Up to version 0.5 the curve followed the chip's hottest point; now it follows the average. A curve saved
+        // under the old criterion would be too mild, so it is discarded and the factory setting is restored.
         if defaults.integer(forKey: versionKey) < 2 { defaults.removeObject(forKey: curveKey); defaults.set(2, forKey: versionKey) }
         curve = FanCurve(encoded: defaults.array(forKey: curveKey) as? [Double]) ?? .balanced
         autoBelow = defaults.object(forKey: belowKey) as? Bool ?? true
     }
 
-    /// Temperatura del punto más caliente del chip (solo para la seguridad)
+    /// Temperature of the chip's hottest point (only for safety)
     static func hotspot(_ stats: StatsStore) -> Double? {
         stats.sensors.filter { $0.name.contains("tdie") }.map(\.value).max() ?? stats.reading.cpuTemp
     }
 
-    /// Temperatura media del chip: la que sigue la curva y la que ves en el panel y en el widget
+    /// Average chip temperature: the one the curve follows and the one you see in the panel and the widget
     static func average(_ stats: StatsStore) -> Double? {
         stats.reading.cpuTemp ?? stats.reading.coreTemp
     }
 
-    // MARK: Edición de la curva
+    // MARK: Editing the curve
 
     func movePoint(_ index: Int, temp: Double, level: Double) {
         curve.move(index, temp: temp, level: level)
@@ -385,12 +385,12 @@ final class FanProfiles {
         UserDefaults.standard.set(active.rawValue, forKey: key)
     }
 
-    /// Solo para las capturas de desarrollo: muestra la curva como activa sin guardar nada ni mover el ventilador
+    /// Only for development screenshots: shows the curve as active without saving anything or moving the fan
     func previewForSnapshot() {
-        active = .curva; engaged = true; targetRPM = nil      // sin objetivo inventado: el botón enseña las RPM reales
+        active = .curva; engaged = true; targetRPM = nil      // no made-up target: the button shows the real RPM
     }
 
-    /// Cualquier otro botón del ventilador apaga la curva
+    /// Any other fan button turns the curve off
     func deactivate() {
         guard active != .automatico else { return }
         active = .automatico
@@ -398,7 +398,7 @@ final class FanProfiles {
         UserDefaults.standard.set(active.rawValue, forKey: key)
     }
 
-    // MARK: Decisión (cada segundo desde la app; decide cada `stepSeconds`)
+    // MARK: Decision (every second from the app; it decides every `stepSeconds`)
 
     func tick(stats: StatsStore) {
         guard active == .curva else { return }
@@ -410,16 +410,16 @@ final class FanProfiles {
         guard now.timeIntervalSince(lastStep) >= Self.stepSeconds else { return }
         lastStep = now
 
-        // Los sensores saltan: se suaviza (pero la seguridad mira el punto más caliente, sin suavizar)
+        // Sensors jump around: it is smoothed (but safety looks at the hottest point, unsmoothed)
         let temp = smoothed.map { $0 * 0.5 + raw * 0.5 } ?? raw
         smoothed = temp
 
-        // En espera hasta pasar del primer punto; luego manda la curva; y se suelta cuando lleva un rato por debajo
+        // On standby until the first point is passed; then the curve is in charge; and it lets go after a while below it
         if autoBelow {
             let start = curve.points[0].temp
             if !engaged {
                 guard temp >= start || hot >= Self.safetyTemp else {
-                    if fan.manual { controller.setAutomatic(fan: fan.index) { stats.refresh() } }   // en espera = ventilador en automático
+                    if fan.manual { controller.setAutomatic(fan: fan.index) { stats.refresh() } }   // on standby = fan on automatic
                     targetRPM = nil; level = 0
                     return
                 }
@@ -436,18 +436,18 @@ final class FanProfiles {
 
         safety = hot >= Self.safetyTemp
         let wanted = safety ? 1 : curve.level(at: temp)
-        level = wanted >= level ? wanted : max(wanted, level - Self.coolDownStep)    // sube de golpe, baja despacio
+        level = wanted >= level ? wanted : max(wanted, level - Self.coolDownStep)    // jumps up, comes down slowly
 
         let span = fan.maxRPM - fan.minRPM
         let rounded = Int(((fan.minRPM + level * span) / 100).rounded()) * 100
-        let target = min(max(rounded, Int(fan.minRPM.rounded(.up))), Int(fan.maxRPM))   // siempre dentro del rango del ventilador
+        let target = min(max(rounded, Int(fan.minRPM.rounded(.up))), Int(fan.maxRPM))   // always within the fan's range
         let changed = targetRPM.map { abs($0 - target) >= 200 || (target == Int(fan.maxRPM) && $0 != target) } ?? true
-        guard changed || !fan.manual else { return }               // también si el Mac lo devolvió a automático (p. ej. tras suspender)
+        guard changed || !fan.manual else { return }               // also if the Mac put it back on automatic (e.g. after sleep)
         targetRPM = target
         controller.setSpeed(target, fan: fan.index) { stats.refresh() }
     }
 
-    /// Al salir de Modo el ventilador vuelve a automático, para no dejarlo fijo sin nadie que lo vigile
+    /// When Modo quits, the fan goes back to automatic, so it isn't left fixed with nobody watching it
     static func restoreAutomaticOnQuit(fans: [FanInfo]) {
         guard FanController.isInstalled() else { return }
         for fan in fans where fan.manual {

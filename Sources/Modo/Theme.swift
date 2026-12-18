@@ -1,10 +1,10 @@
 import SwiftUI
 
-// MARK: - Sistema de diseño de Modo
-// Colores, tarjetas, botones y piezas pequeñas que comparten todas las pantallas.
+// MARK: - Modo's design system
+// Colors, cards, buttons and small pieces shared by all the screens.
 
 enum Theme {
-    static var accent: Color { AccentChoice.current.color }        // el que elige el usuario (por defecto índigo, como el ícono)
+    static var accent: Color { AccentChoice.current.color }        // the one the user picks (indigo by default, like the icon)
     static var accentDeep: Color { AccentChoice.current.deep }
     static let corner: CGFloat = 12
 
@@ -12,24 +12,24 @@ enum Theme {
         LinearGradient(colors: [accentDeep, accent], startPoint: .topLeading, endPoint: .bottomTrailing)
     }
 
-    // Paleta apagada: tonos de baja saturación que no cansan la vista. Cada dato tiene su color.
+    // Muted palette: low-saturation tones that don't tire the eyes. Each piece of data has its color.
     static let cpu  = Color(red: 0.36, green: 0.52, blue: 0.74)   // azul acero
     static let ram  = Color(red: 0.40, green: 0.64, blue: 0.54)   // salvia
     static let gpu  = Color(red: 0.58, green: 0.52, blue: 0.76)   // lavanda
     static let disk = Color(red: 0.33, green: 0.60, blue: 0.66)   // verde azulado
     static let temp = Color(red: 0.80, green: 0.54, blue: 0.42)   // arcilla
-    static let power = Color(red: 0.78, green: 0.65, blue: 0.34)  // ocre (energía)
+    static let power = Color(red: 0.78, green: 0.65, blue: 0.34)  // ochre (energy)
     static let good = Color(red: 0.40, green: 0.64, blue: 0.50)   // bien / activo
-    static let warn = Color(red: 0.84, green: 0.67, blue: 0.38)   // atención
+    static let warn = Color(red: 0.84, green: 0.67, blue: 0.38)   // warning
     static let bad  = Color(red: 0.78, green: 0.43, blue: 0.43)   // problema / destructivo
 
-    /// Tono de la barra según lo llena que esté: normal → atención → problema
+    /// Bar tone by how full it is: normal → warning → problem
     static func level(_ fraction: Double, base: Color = accent) -> Color {
         fraction > 0.9 ? bad : fraction > 0.78 ? warn : base
     }
 }
 
-/// Icono y color de cada modo. Los que no conoce usan el índigo de Modo.
+/// Icon and color of each mode. Ones it doesn't know use Modo's indigo.
 struct ModeStyle {
     let icon: String
     let tint: Color
@@ -55,14 +55,14 @@ struct ModeStyle {
 // MARK: - Tarjetas
 
 extension Theme {
-    /// Relleno de los recuadros: SÓLIDO. La ventana puede ser translúcida, pero el texto nunca se apoya en el fondo borroso.
+    /// Fill of the boxes: SOLID. The window can be translucent, but text never rests on the blurred background.
     static let cardFill = Color(nsColor: NSColor(name: nil) { appearance in
         appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor(white: 0.165, alpha: 1) : NSColor(white: 0.975, alpha: 1)
     })
 }
 
 extension View {
-    /// Fondo sólido de recuadro con un toque de color por encima (el color es translúcido, la base no)
+    /// Solid box background with a touch of color on top (the color is translucent, the base isn't)
     func solidCard(radius: CGFloat, wash: Color = .clear) -> some View {
         background(ZStack {
             RoundedRectangle(cornerRadius: radius, style: .continuous).fill(Theme.cardFill)
@@ -79,7 +79,7 @@ extension View {
     }
 }
 
-/// Etiqueta pequeña sobre cada grupo («MODOS», «APPS»…)
+/// Small label above each group ("MODOS", "APPS"…)
 struct SectionLabel: View {
     let text: String
     init(_ text: String) { self.text = text }
@@ -89,7 +89,7 @@ struct SectionLabel: View {
     }
 }
 
-/// Cuadrado con degradado e icono (el logo de Modo y el icono de cada modo)
+/// Square with a gradient and icon (Modo's logo and each mode's icon)
 struct IconBadge: View {
     let symbol: String
     var tint: Color = Theme.accent
@@ -105,7 +105,7 @@ struct IconBadge: View {
     }
 }
 
-/// El trazo de Modo: un zigzag de una sola línea (el mismo del ícono de la app)
+/// Modo's stroke: a single-line zigzag (the same as the app icon)
 struct ZigzagShape: Shape {
     func path(in rect: CGRect) -> Path {
         func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: rect.minX + rect.width * x, y: rect.minY + rect.height * (1 - y)) }
@@ -115,7 +115,7 @@ struct ZigzagShape: Shape {
     }
 }
 
-/// Logo de Modo: plano, grafito con el zigzag en blanco
+/// Modo logo: flat, graphite with the zigzag in white
 struct ModoLogo: View {
     var size: CGFloat = 30
     var body: some View {
@@ -128,7 +128,7 @@ struct ModoLogo: View {
     }
 }
 
-/// Barra de progreso fina
+/// Thin progress bar
 struct MeterBar: View {
     let fraction: Double
     let tint: Color
@@ -143,7 +143,7 @@ struct MeterBar: View {
     }
 }
 
-/// «● Activo: game» / «Sin modo activo»
+/// "● Activo: game" / "Sin modo activo"
 struct StatusPill: View {
     let text: String
     let active: Bool
@@ -158,7 +158,7 @@ struct StatusPill: View {
     }
 }
 
-/// Texto en cápsula (apps que se cierran, servicios…)
+/// Capsule text (apps that are closed, services…)
 struct Chip: View {
     let text: String
     var tint: Color = .secondary
@@ -170,7 +170,7 @@ struct Chip: View {
     }
 }
 
-/// Barra superior de las pantallas secundarias: «‹ Modos» + título
+/// Top bar of the secondary screens: "‹ Modos" + title
 struct ScreenHeader: View {
     let title: String
     var subtitle: String?
@@ -189,7 +189,7 @@ struct ScreenHeader: View {
     }
 }
 
-/// Consola con el registro de lo que va haciendo el script
+/// Console with the log of what the script is doing
 struct LogView: View {
     let lines: [String]
     var body: some View {
@@ -203,7 +203,7 @@ struct LogView: View {
     }
 }
 
-/// Reparte los hijos en filas que saltan de línea (para las cápsulas)
+/// Lays the children out in rows that wrap (for the capsules)
 struct FlowLayout: Layout {
     var spacing: CGFloat = 6
 
@@ -231,7 +231,7 @@ struct FlowLayout: Layout {
 
 // MARK: - Botones
 
-/// Botón principal: degradado del acento, ancho completo
+/// Main button: accent gradient, full width
 struct PrimaryButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
@@ -243,10 +243,10 @@ struct PrimaryButtonStyle: ButtonStyle {
     }
 }
 
-/// Botón secundario: fondo suave
+/// Secondary button: soft background
 struct SoftButtonStyle: ButtonStyle {
     var tint: Color = .primary
-    var fill = false          // true = ocupa todo el ancho
+    var fill = false          // true = takes the full width
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label

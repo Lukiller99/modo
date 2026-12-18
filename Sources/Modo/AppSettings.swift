@@ -2,7 +2,7 @@ import AppKit
 import Observation
 import SwiftUI
 
-/// Colores de acento disponibles: todos apagados, para que la interfaz no canse
+/// Available accent colors: all muted, so the interface isn't tiring
 enum AccentChoice: String, CaseIterable, Identifiable {
     case indigo, salvia, oceano, arcilla, grafito
     var id: String { rawValue }
@@ -25,7 +25,7 @@ enum AccentChoice: String, CaseIterable, Identifiable {
         case .grafito: Color(red: 0.46, green: 0.49, blue: 0.56)
         }
     }
-    /// Tono más oscuro para el principio del degradado
+    /// Darker tone for the start of the gradient
     var deep: Color {
         switch self {
         case .indigo:  Color(red: 0.28, green: 0.30, blue: 0.64)
@@ -54,23 +54,23 @@ enum AppearanceChoice: String, CaseIterable, Identifiable {
     }
 }
 
-/// Estilo del monitor en la barra de menú
+/// Style of the menu bar monitor
 enum StatsStyle: String, CaseIterable, Identifiable {
     case apilado, compacto
     var id: String { rawValue }
     var title: String { self == .apilado ? L("Apilado") : L("Compacto") }
 }
 
-/// Espacio alrededor de cada número en la barra de menú
+/// Space around each number in the menu bar
 enum StatsSpacing: String, CaseIterable, Identifiable {
     case compacto, normal, amplio
     var id: String { rawValue }
     var title: String { switch self { case .compacto: L("Compacto"); case .normal: L("Normal"); case .amplio: L("Amplio") } }
-    /// Margen a cada lado de cada widget, en puntos
+    /// Margin on each side of each widget, in points
     var padding: CGFloat { switch self { case .compacto: 2; case .normal: 8; case .amplio: 14 } }
 }
 
-/// Color de los números de los widgets en la barra de menú
+/// Color of the widget numbers in the menu bar
 enum StatsColor: String, CaseIterable, Identifiable {
     case automatico, porDato, segunCarga, acento, blanco
     var id: String { rawValue }
@@ -85,7 +85,7 @@ enum StatsColor: String, CaseIterable, Identifiable {
     }
 }
 
-/// Tipografía de los números
+/// Typeface of the numbers
 enum StatsFont: String, CaseIterable, Identifiable {
     case redondeada, sistema, monoespaciada, serif
     var id: String { rawValue }
@@ -93,7 +93,7 @@ enum StatsFont: String, CaseIterable, Identifiable {
     var design: Font.Design { switch self { case .redondeada: .rounded; case .sistema: .default; case .monoespaciada: .monospaced; case .serif: .serif } }
 }
 
-/// Tamaño de los números
+/// Size of the numbers
 enum StatsSize: String, CaseIterable, Identifiable {
     case pequeno, normal, grande
     var id: String { rawValue }
@@ -101,7 +101,7 @@ enum StatsSize: String, CaseIterable, Identifiable {
     var scale: CGFloat { switch self { case .pequeno: 0.92; case .normal: 1; case .grande: 1.1 } }
 }
 
-/// Color propio de un widget (anula el ajuste general)
+/// A widget's own color (overrides the general setting)
 enum WidgetTint: String, CaseIterable, Identifiable {
     case global, automatico, blanco, acento, azul, salvia, lavanda, turquesa, arcilla, ocre, rojo
     var id: String { rawValue }
@@ -120,7 +120,7 @@ enum WidgetTint: String, CaseIterable, Identifiable {
         case .rojo: L("Rojo")
         }
     }
-    /// nil: sin color fijo (sigue el ajuste general o el automático)
+    /// nil: no fixed color (follows the general setting or the automatic one)
     var color: Color? {
         switch self {
         case .global, .automatico: nil
@@ -137,15 +137,15 @@ enum WidgetTint: String, CaseIterable, Identifiable {
     }
 }
 
-/// Cómo se pintan los widgets de la barra: color, tipografía y tamaño
+/// How the menu bar widgets are drawn: color, typeface and size
 struct WidgetLook: Equatable {
     var color: StatsColor = .automatico
     var font: StatsFont = .redondeada
     var size: StatsSize = .normal
-    var tints: [WidgetKind: WidgetTint] = [:]       // color propio de cada widget
+    var tints: [WidgetKind: WidgetTint] = [:]       // each widget's own color
 
     func tint(_ kind: WidgetKind) -> WidgetTint { tints[kind] ?? .global }
-    /// ¿Este widget se pinta como imagen «plantilla» (del color de la barra)?
+    /// Is this widget drawn as a "template" image (in the menu bar's color)?
     func usesTemplate(_ kind: WidgetKind) -> Bool {
         switch tint(kind) {
         case .global: color == .automatico
@@ -155,7 +155,7 @@ struct WidgetLook: Equatable {
     }
 }
 
-/// Ajustes de la app que se guardan en UserDefaults. Una sola copia compartida: la leen la ventana, el panel y la barra de menú.
+/// App settings saved in UserDefaults. A single shared copy: the window, the panel and the menu bar all read it.
 @MainActor
 @Observable
 final class AppSettings {
@@ -164,7 +164,7 @@ final class AppSettings {
     private(set) var accent: AccentChoice
     private(set) var appearance: AppearanceChoice
     private(set) var showModeName: Bool
-    private(set) var statsInterval: Double      // segundos entre lecturas
+    private(set) var statsInterval: Double      // seconds between readings
     private(set) var statsStyle: StatsStyle
     private(set) var statsSpacing: StatsSpacing
     private(set) var statsColor: StatsColor

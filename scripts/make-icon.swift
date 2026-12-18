@@ -1,6 +1,6 @@
-// Genera el icono de Modo: scripts/Modo.icns
-// Uso: swift scripts/make-icon.swift <carpeta-salida>   (deja <carpeta>/Modo.iconset con los PNG)
-// Diseño: plano y minimalista. Fondo grafito y un solo trazo, sin degradados, brillos ni sombras.
+// Generates Modo's icon: scripts/Modo.icns
+// Usage: swift scripts/make-icon.swift <output-folder>   (leaves <folder>/Modo.iconset with the PNGs)
+// Design: flat and minimalist. Graphite background and a single stroke, no gradients, shine or shadows.
 import AppKit
 
 func draw(size: Int) -> Data {
@@ -16,7 +16,7 @@ func draw(size: Int) -> Data {
     NSColor(red: 0.12, green: 0.13, blue: 0.16, alpha: 1).setFill()
     NSBezierPath(roundedRect: body, xRadius: s * 0.18, yRadius: s * 0.18).fill()
 
-    // El trazo: un zigzag (rayo de una sola línea)
+    // The stroke: a zigzag (a single-line bolt)
     func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: s * x, y: s * y) }
     let zig = NSBezierPath()
     zig.move(to: p(0.60, 0.80)); zig.line(to: p(0.38, 0.49)); zig.line(to: p(0.62, 0.49)); zig.line(to: p(0.40, 0.20))

@@ -6,15 +6,15 @@ import SwiftUI
 struct ModoApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
 
-    /// Si la app se abre como ayudante del ventilador (con permisos de administrador), hace solo eso y sale
+    /// If the app is opened as the fan helper (with administrator permissions), it does only that and exits
     init() { FanHelper.runIfRequested() }
 
-    // Sin ventanas: Modo vive solo en la barra de menú (LSUIElement); el Panel de control se abre aparte
+    // No windows: Modo lives only in the menu bar (LSUIElement); the Control panel opens separately
     var body: some Scene { Settings { EmptyView() } }
 }
 
-/// Los íconos (widgets) de la barra de menú. Cada widget es un NSStatusItem con su NSPopover anclado: sale pegado al borde
-/// de la barra, justo debajo del ícono, y se cierra al pulsar fuera. Clic derecho: Panel de control y Salir.
+/// The menu bar icons (widgets). Each widget is an NSStatusItem with its NSPopover anchored: it appears flush against the edge
+/// of the bar, right below the icon, and closes when you click outside. Right click: Control panel and Quit.
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     let store = ModoStore()
@@ -26,8 +26,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private var lastStats = Date.distantPast
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        // Una sola copia: si ya hay otra de Modo abierta, esta se cierra (dos copias duplicarían los widgets de la barra).
-        // Si arrancan a la vez, se queda la de número de proceso más bajo. Las capturas de desarrollo no cuentan.
+        // A single copy: if another Modo is already open, this one closes (two copies would duplicate the menu bar widgets).
+        // If they start at the same time, the one with the lowest process number stays. Development screenshots don't count.
         if ProcessInfo.processInfo.environment["MODO_SNAPSHOT"] == nil, let id = Bundle.main.bundleIdentifier {
             let me = ProcessInfo.processInfo.processIdentifier
             if NSRunningApplication.runningApplications(withBundleIdentifier: id).contains(where: { $0.processIdentifier < me && !$0.isTerminated }) {
@@ -44,7 +44,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         stats.onSettingsChange = { [weak self] in self?.rebuildItems() }
         settings.onChange = { [weak self] in self?.rebuildItems() }
         stats.refresh()
-        // Si una versión anterior dejó el ventilador fijo en manual y ahora no hay curva activa, que vuelva a automático
+        // If an earlier version left the fan fixed on manual and no curve is active now, put it back on automatic
         if FanProfiles.shared.active == .automatico { FanProfiles.restoreAutomaticOnQuit(fans: stats.fans) }
         rebuildItems()
         PermissionsModel.shared.watch(scriptPath: store.scriptPath)
@@ -58,10 +58,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         FanProfiles.restoreAutomaticOnQuit(fans: stats.fans)
     }
 
-    // MARK: - Íconos de la barra
+    // MARK: - Menu bar icons
 
-    /// Crea un ícono por widget activo. macOS pone cada ícono nuevo a la izquierda del anterior,
-    /// así que se crean al revés para que el orden del panel sea de izquierda a derecha.
+    /// Creates one icon per active widget. macOS puts each new icon to the left of the previous one,
+    /// so they are created in reverse so that the panel's order reads left to right.
     private func rebuildItems() {
         closePopovers()
         for item in items.values { NSStatusBar.system.removeStatusItem(item) }
@@ -93,7 +93,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         }
     }
 
-    /// El mismo zigzag del ícono de la app, como imagen «plantilla»; más grueso cuando hay un modo activo
+    /// The same zigzag as the app icon, as a "template" image; thicker when a mode is active
     static func zigzagIcon(bold: Bool) -> NSImage {
         let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { _ in
             let z = NSBezierPath()
@@ -107,7 +107,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         return image
     }
 
-    /// El ícono se engrosa y muestra el nombre cuando hay un modo activo
+    /// The icon gets thicker and shows the name when a mode is active
     private func updateModesIcon() {
         guard let button = items[.modes]?.button else { return }
         let active = store.current != nil
@@ -126,18 +126,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         if popover.isShown { popover.performClose(sender); return }
         closePopovers()
         NSApp.activate(ignoringOtherApps: true)
-        popover.show(relativeTo: sender.bounds, of: sender, preferredEdge: .minY)   // debajo del ícono
+        popover.show(relativeTo: sender.bounds, of: sender, preferredEdge: .minY)   // below the icon
         popover.contentViewController?.view.window?.makeKey()
     }
 
     private func popover(for kind: WidgetKind) -> NSPopover {
         if let existing = popovers[kind] { return existing }
         let popover = NSPopover()
-        popover.behavior = .transient          // se cierra al pulsar en otro sitio
+        popover.behavior = .transient          // closes when you click elsewhere
         popover.animates = false
         popover.delegate = self
         let host = NSHostingController(rootView: WidgetPopoverView(kind: kind, store: store, stats: stats))
-        host.sizingOptions = [.preferredContentSize]   // la ventana se ajusta al contenido
+        host.sizingOptions = [.preferredContentSize]   // the window fits the content
         popover.contentViewController = host
         popovers[kind] = popover
         return popover

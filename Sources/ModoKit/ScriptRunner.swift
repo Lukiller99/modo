@@ -5,16 +5,16 @@ public struct ScriptResult: Sendable {
     public let lines: [String]
 }
 
-/// Ejecuta `/bin/zsh <script> <args…>` y devuelve su salida (sin colores ANSI). `onLine` recibe cada línea en vivo.
+/// Runs `/bin/zsh <script> <args…>` and returns its output (without ANSI colors). `onLine` receives each line live.
 @MainActor
 public func runScript(path: String, args: [String], onLine: (@MainActor (String) -> Void)? = nil) async -> ScriptResult {
     let process = Process()
     process.executableURL = URL(fileURLWithPath: "/bin/zsh")
     process.arguments = [path] + args
-    // Una app gráfica arranca con un PATH mínimo: añadimos Homebrew, etc.
+    // A graphical app starts with a minimal PATH: we add Homebrew, etc.
     var env = ProcessInfo.processInfo.environment
     env["PATH"] = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
-    env["MODO_LANG"] = Bundle.main.preferredLocalizations.first ?? "es"   // el motor habla en el idioma de la app
+    env["MODO_LANG"] = Bundle.main.preferredLocalizations.first ?? "es"   // the engine speaks the app's language
     process.environment = env
     let pipe = Pipe()
     process.standardOutput = pipe
@@ -39,7 +39,7 @@ public func runScript(path: String, args: [String], onLine: (@MainActor (String)
             continuation.resume(returning: -1)
         }
     }
-    // Si algún proceso hijo mantiene la tubería abierta, la cerramos para no quedarnos colgados.
+    // If some child process keeps the pipe open, we close it so we don't hang.
     try? await Task.sleep(for: .milliseconds(400))
     try? pipe.fileHandleForReading.close()
     return ScriptResult(status: status, lines: await reader.value)

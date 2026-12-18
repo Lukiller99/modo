@@ -1,10 +1,10 @@
 import SwiftUI
 
-/// En qué se va el espacio del disco. Se calcula con `du` en segundo plano (a baja prioridad) y solo cuando se abre el panel de Disco;
-/// tarda unos 20 s en un disco grande, así que se guarda el resultado y se muestra al instante las veces siguientes.
+/// Where the disk space goes. It is computed with `du` in the background (at low priority) and only when the Disk panel is opened;
+/// it takes about 20 s on a large disk, so the result is saved and shown instantly the following times.
 @MainActor @Observable
 final class DiskBreakdown {
-    private(set) var measured: [String: Double] = [:]      // bytes por zona
+    private(set) var measured: [String: Double] = [:]      // bytes per area
     private(set) var scanning = false
     private(set) var scannedAt: Date?
 
@@ -29,8 +29,8 @@ final class DiskBreakdown {
             ("messages", [lib + "/Messages"]),
             ("developer", [lib + "/Developer"]),
             ("trash", [home + "/.Trash"]),
-            ("macos", ["/System/Library", "/usr", "/bin", "/sbin"]),     // macOS en sí (aproximado)
-            ("library", [lib]),                  // solo para explicar «Datos del sistema»
+            ("macos", ["/System/Library", "/usr", "/bin", "/sbin"]),     // macOS itself (approximate)
+            ("library", [lib]),                  // only to explain "System Data"
             ("home", [home]),
         ]
         await withTaskGroup(of: (String, Double).self) { group in
@@ -41,7 +41,7 @@ final class DiskBreakdown {
         scanning = false
     }
 
-    /// Suma de `du -sk` de varias rutas (las que no existen se ignoran; lo que macOS no deja leer no se cuenta)
+    /// Sum of `du -sk` over several paths (missing ones are ignored; what macOS doesn't let us read isn't counted)
     nonisolated private static func size(of paths: [String]) async -> Double {
         await Task.detached(priority: .utility) {
             let existing = paths.filter { FileManager.default.fileExists(atPath: $0) }
@@ -61,10 +61,10 @@ final class DiskBreakdown {
         }.value
     }
 
-    /// Las categorías como las reparte Ajustes → Almacenamiento de macOS, de mayor a menor y al final lo libre:
-    /// - Aplicaciones: /Applications y los datos de las apps (la Biblioteca del usuario, sin Developer, Mail, Mensajes ni iCloud)
-    /// - Documentos: el resto de la carpeta personal (Escritorio, Documentos, Descargas y cualquier otro archivo)
-    /// - Datos del sistema: todo lo que queda hasta completar el espacio usado
+    /// The categories as macOS Settings → Storage splits them, from largest to smallest and the free space last:
+    /// - Applications: /Applications and the apps' data (the user's Library, without Developer, Mail, Messages or iCloud)
+    /// - Documents: the rest of the home folder (Desktop, Documents, Downloads and any other file)
+    /// - System Data: everything left over up to the used space
     func parts(total: Double, free: Double) -> [(label: String, value: Double, color: Color)] {
         guard let home = measured["home"], let lib = measured["library"] else { return [] }
         func m(_ key: String) -> Double { measured[key] ?? 0 }

@@ -3,7 +3,7 @@ import IOKit
 import Observation
 import SwiftUI
 
-// MARK: - Datos del equipo (se leen una vez)
+// MARK: - Machine data (read once)
 
 struct DisplayInfo: Identifiable {
     let id = UUID()
@@ -65,7 +65,7 @@ final class MacInfoStore {
             return DisplayInfo(name: s.localizedName, width: Int(s.frame.width * scale), height: Int(s.frame.height * scale),
                                hz: s.maximumFramesPerSecond, isMain: index == 0)
         }
-        // El nombre comercial («Mac mini») solo lo da system_profiler
+        // The marketing name ("Mac mini") is only given by system_profiler
         let text = await runCommand("/usr/sbin/system_profiler", ["SPHardwareDataType"])
         if let line = text.split(separator: "\n").first(where: { $0.contains("Model Name:") }) {
             i.modelName = line.split(separator: ":", maxSplits: 1).last.map { $0.trimmingCharacters(in: .whitespaces) } ?? "Mac"
@@ -98,7 +98,7 @@ final class MacInfoStore {
     }
 }
 
-// MARK: - Piezas del Dashboard
+// MARK: - Dashboard pieces
 
 private struct DashCard<Content: View>: View {
     let title: String
@@ -133,7 +133,7 @@ private struct DetailRow: View {
     }
 }
 
-/// Tarjeta viva de arriba: número grande y su historial debajo
+/// Live card on top: big number with its history below
 private struct LiveCard: View {
     let title: String
     let value: String
@@ -165,7 +165,7 @@ private struct LiveCard: View {
     }
 }
 
-/// Barra de reparto (usuario / sistema / libre) con su leyenda
+/// Split bar (user / system / free) with its legend
 private struct SplitBar: View {
     let parts: [(label: String, value: Double, color: Color)]     // fracciones 0…1
     var body: some View {
@@ -205,7 +205,7 @@ struct DashboardPane: View {
 
     var body: some View {
         let i = mac.info
-        // 3 columnas si hay sitio de sobra, 2 en una ventana normal
+        // 3 columns if there is plenty of room, 2 in a normal window
         let columns = contentWidth >= 1000 ? 3 : 2
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
@@ -231,7 +231,7 @@ struct DashboardPane: View {
 
     // MARK: Cabecera
 
-    /// El ícono real de este Mac, el mismo que ves en Finder (si macOS no lo da, un símbolo)
+    /// This Mac's real icon, the same one you see in Finder (if macOS doesn't provide it, a symbol)
     @ViewBuilder
     private func macIcon(_ i: MacInfo) -> some View {
         if let icon = NSImage(named: NSImage.computerName) {
@@ -265,7 +265,7 @@ struct DashboardPane: View {
         let ssd = stats.reading.ssd ?? 0
         let peak = max((stats.readHistory + stats.writeHistory).max() ?? 1, 1)
         let fan = stats.fans.first
-        // Filas completas: 9 tarjetas = 3 columnas × 3 filas (2 columnas en una ventana estrecha)
+        // Full rows: 9 cards = 3 columns × 3 rows (2 columns in a narrow window)
         let cols = Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .top), count: contentWidth >= 640 ? 3 : 2)
         let die = stats.sensors.filter { $0.name.contains("tdie") }.map(\.value)
         return LazyVGrid(columns: cols, spacing: 10) {
@@ -285,9 +285,9 @@ struct DashboardPane: View {
         }
     }
 
-    // MARK: Rejilla de tarjetas
+    // MARK: Card grid
 
-    /// Las tarjetas de detalle, en filas que comparten altura
+    /// The detail cards, in rows that share a height
     private func cardGrid(_ i: MacInfo, columns: Int) -> some View {
         let cards: [AnyView] = [
             AnyView(processor(i)), AnyView(memory(i)), AnyView(storage(i)), AnyView(graphics(i)),
@@ -300,14 +300,14 @@ struct DashboardPane: View {
             ForEach(rows.indices, id: \.self) { r in
                 GridRow {
                     ForEach(rows[r].indices, id: \.self) { c in rows[r][c].frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading) }
-                    // Una última fila incompleta deja el hueco en blanco
+                    // A last, incomplete row leaves the gap blank
                     if rows[r].count < columns { ForEach(0 ..< (columns - rows[r].count), id: \.self) { _ in Color.clear.gridCellUnsizedAxes([.horizontal, .vertical]) } }
                 }
             }
         }
     }
 
-    // MARK: Procesador y núcleos
+    // MARK: Processor and cores
 
     private func processor(_ i: MacInfo) -> some View {
         var load = [Double](repeating: 0, count: 3)
@@ -333,7 +333,7 @@ struct DashboardPane: View {
         })
     }
 
-    // MARK: Memoria y almacenamiento
+    // MARK: Memory and storage
 
     private func memory(_ i: MacInfo) -> some View {
         let r = stats.ram
@@ -365,7 +365,7 @@ struct DashboardPane: View {
         }
     }
 
-    // MARK: Gráficos, pantalla y sensores
+    // MARK: Graphics, display and sensors
 
     private func graphics(_ i: MacInfo) -> some View {
         let g = stats.gpuDetail
@@ -410,7 +410,7 @@ struct DashboardPane: View {
         }
     }
 
-    // MARK: Este Mac
+    // MARK: This Mac
 
     private func thisMac(_ i: MacInfo) -> some View {
         DashCard(title: L("Este Mac"), icon: "info.circle", tint: Theme.accent) {
@@ -422,7 +422,7 @@ struct DashboardPane: View {
                 HStack(alignment: .firstTextBaseline) {
                     Text(L("Número de serie")).foregroundStyle(.secondary).font(.callout)
                     Spacer()
-                    // Oculto por defecto: es un dato que no conviene dejar a la vista
+                    // Hidden by default: it's a piece of data that shouldn't be left in view
                     Text(showSerial || i.serial.count < 5 ? i.serial : String(repeating: "•", count: i.serial.count - 4) + i.serial.suffix(4))
                         .font(.callout.weight(.medium)).monospacedDigit()
                     Button(showSerial ? L("Ocultar") : L("Mostrar")) { showSerial.toggle() }.buttonStyle(.plain).font(.caption).foregroundStyle(Theme.accent)

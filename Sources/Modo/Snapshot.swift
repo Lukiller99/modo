@@ -1,17 +1,17 @@
 import AppKit
 import SwiftUI
 
-/// Solo para desarrollo: con MODO_SNAPSHOT=<carpeta> la app dibuja sus pantallas en PNG y se cierra.
-/// (No se usa en el día a día.)
+/// Development only: with MODO_SNAPSHOT=<folder> the app draws its screens to PNG and quits.
+/// (Not used day to day.)
 @MainActor
 enum Snapshot {
     static func run(store: ModoStore, stats: StatsStore, dir: String) async {
         try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
-        // MODO_SNAPSHOT_DARK=1 → capturas en modo oscuro
+        // MODO_SNAPSHOT_DARK=1 → screenshots in dark mode
         let look = NSAppearance(named: ProcessInfo.processInfo.environment["MODO_SNAPSHOT_DARK"] != nil ? .darkAqua : .aqua)
         NSApp.appearance = look
 
-        // MODO_SNAPSHOT_CMDS=1 → prueba del filtro de comandos del asistente (sin llamar a ninguna IA)
+        // MODO_SNAPSHOT_CMDS=1 → test of the assistant's command filter (without calling any AI)
         if ProcessInfo.processInfo.environment["MODO_SNAPSHOT_CMDS"] != nil {
             let ctx = AssistantStore.Context(apps: ["Safari", "Notes"], services: ["actions.runner.demo"], existingModes: [], ollamaModels: [])
             let cases: [(String, String)] = [
@@ -51,7 +51,7 @@ enum Snapshot {
             let rep = scale == 1 ? host.bitmapImageRepForCachingDisplay(in: host.bounds)
                 : NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(host.bounds.width * scale), pixelsHigh: Int(host.bounds.height * scale), bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)
             if let rep {
-                rep.size = host.bounds.size          // con escala 2: el doble de píxeles para el mismo tamaño
+                rep.size = host.bounds.size          // with scale 2: twice the pixels for the same size
                 host.cacheDisplay(in: host.bounds, to: rep)
                 if let png = rep.representation(using: .png, properties: [:]) { try? png.write(to: URL(fileURLWithPath: "\(dir)/\(name).png")) }
             }
@@ -62,15 +62,15 @@ enum Snapshot {
         stats.refresh()
         PermissionsModel.shared.refresh()
         try? await Task.sleep(for: .seconds(1))
-        // MODO_SNAPSHOT_FAN=1 → solo el panel de temperaturas con la curva del ventilador a la vista (no toca el ventilador ni guarda nada)
+        // MODO_SNAPSHOT_FAN=1 → only the temperature panel with the fan curve in view (doesn't touch the fan or save anything)
         if ProcessInfo.processInfo.environment["MODO_SNAPSHOT_FAN"] != nil {
             FanProfiles.shared.previewForSnapshot()
             await shot("fan-curva", WidgetPopoverView(kind: .temp, store: store, stats: stats), wait: 1.5)
-            await shot("fan-curva-2x", WidgetPopoverView(kind: .temp, store: store, stats: stats), wait: 1.5, scale: 2)     // doble resolución (para el README)
+            await shot("fan-curva-2x", WidgetPopoverView(kind: .temp, store: store, stats: stats), wait: 1.5, scale: 2)     // double resolution (for the README)
             fflush(stdout); NSApp.terminate(nil)
             return
         }
-        // MODO_SNAPSHOT_DASH=1 → solo el Dashboard del README, con las gráficas llenas (un minuto de historial de ejemplo)
+        // MODO_SNAPSHOT_DASH=1 → only the README's Dashboard, with full charts (a minute of sample history)
         if ProcessInfo.processInfo.environment["MODO_SNAPSHOT_DASH"] != nil {
             for _ in 0..<3 { stats.refresh(); try? await Task.sleep(for: .milliseconds(800)) }
             stats.seedDemoHistory()
@@ -78,11 +78,11 @@ enum Snapshot {
             fflush(stdout); NSApp.terminate(nil)
             return
         }
-        // Cifras de ejemplo para las imágenes de la barra (la red del Mac está casi en reposo)
+        // Sample figures for the menu bar images (the Mac's network is nearly idle)
         var demo = stats.reading
         demo.netDown = 1_400_000; demo.netUp = 32_000
         if demo.cpu == nil { demo.cpu = 0.18 }
-        demo.cpuTemp = 54     // temperatura media de ejemplo (la del Mac real depende del momento)
+        demo.cpuTemp = 54     // sample average temperature (the real Mac's depends on the moment)
         let strip = HStack(spacing: 0) {
             ForEach(WidgetKind.allCases.filter { $0 != .modes }) { kind in
                 if let img = widgetMenuBarImage(kind, reading: demo, compact: false, padding: 8) {
@@ -94,7 +94,7 @@ enum Snapshot {
         if let tiff = r.nsImage?.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff), let png = rep.representation(using: .png, properties: [:]) {
             try? png.write(to: URL(fileURLWithPath: "\(dir)/0-barra.png"))
         }
-        // Varios estilos de la barra (solo para comprobar color, tipografía y tamaño)
+        // Several menu bar styles (only to check color, typeface and size)
         let looks: [(String, WidgetLook, Bool)] = [
             ("automático", WidgetLook(), false), ("por dato · redondeada", WidgetLook(color: .porDato), false),
             ("según la carga · mono · grande", WidgetLook(color: .segunCarga, font: .monoespaciada, size: .grande), false),
@@ -119,7 +119,7 @@ enum Snapshot {
             try? png.write(to: URL(fileURLWithPath: "\(dir)/0b-estilos.png"))
         }
         if let bar = ProcessInfo.processInfo.environment["MODO_SNAPSHOT_BAR"] {
-            // MODO_SNAPSHOT_BAR=docs → además, los paneles Widgets y Apariencia del README (con la barra de ejemplo a la vista)
+            // MODO_SNAPSHOT_BAR=docs → also the README's Widgets and Appearance panels (with the sample bar in view)
             if bar == "docs" {
                 for _ in 0..<3 { stats.refresh(); try? await Task.sleep(for: .milliseconds(800)) }
                 await shot("8-panel-widgets", PanelView(store: store, stats: stats, state: { let s = PanelState(); s.section = .widgets; return s }()).frame(width: 1120, height: 640), wait: 1.5)
@@ -128,7 +128,7 @@ enum Snapshot {
             }
             return
         }
-        for _ in 0..<5 { stats.refresh(); try? await Task.sleep(for: .milliseconds(800)) }   // historial y procesos de ejemplo
+        for _ in 0..<5 { stats.refresh(); try? await Task.sleep(for: .milliseconds(800)) }   // sample history and processes
         PopoverTracker.shared.set(.cpu, open: true); PopoverTracker.shared.set(.ram, open: true)
 
         await shot("1-modos", WidgetPopoverView(kind: .modes, store: store, stats: stats))
@@ -146,18 +146,18 @@ enum Snapshot {
         await shot("12b-dashboard-top", PanelView(store: store, stats: stats, state: { let s = PanelState(); s.section = .dashboard; return s }()).frame(width: 1120, height: 440))
         await shot("8-panel-widgets", PanelView(store: store, stats: stats, state: { let s = PanelState(); s.section = .widgets; return s }()).frame(width: 1120, height: 640))
         await shot("9-panel-modos", PanelView(store: store, stats: stats, state: { let s = PanelState(); s.section = .modos; return s }()).frame(width: 1120, height: 640))
-        // MODO_SNAPSHOT_DOCS=1 → capturas de ejemplo para el README (datos inventados, sin llamar a ninguna IA)
+        // MODO_SNAPSHOT_DOCS=1 → sample screenshots for the README (made-up data, without calling any AI)
         if ProcessInfo.processInfo.environment["MODO_SNAPSHOT_DOCS"] != nil {
             let es = Lang.isSpanish
             let state = { (section: PanelSection) -> PanelState in let s = PanelState(); s.section = section; return s }
-            // 1) Un modo en el editor
+            // 1) A mode in the editor
             var d = ModoStore.Draft(); d.id = es ? "grabacion" : "recording"
             d.desc = es ? "Grabar vídeo: cierra lo que no uso y deja solo el navegador y el Terminal" : "Recording video: closes what I don't use and leaves only the browser and Terminal"
             d.keep = "Safari, Terminal"; d.open = "Safari"; d.keepAwake = true; d.muteSound = true
             store.draft = d
             await shot("docs-modo", PanelView(store: store, stats: stats, state: state(.modos)).frame(width: 1120, height: 900), wait: 1.5)
             store.cancelEditing()
-            // 2) El Asistente: petición e ideas
+            // 2) The Assistant: request and ideas
             let a = state(.asistente)
             await a.assistant.detect()
             a.assistant.request = es ? "un modo para videollamadas: deja Safari y Notas abiertos, silencia el sonido y mantén el Mac despierto" : "a mode for video calls: keep Safari and Notes open, mute the sound and keep the Mac awake"
@@ -169,7 +169,7 @@ enum Snapshot {
                    ("Study mode", "a mode for studying: keep only Notes and Safari open and mute the sound"),
                    ("Meeting mode", "a mode for video calls: keep Safari and Notes open and keep the Mac awake")])
             await shot("docs-asistente", PanelView(store: store, stats: stats, state: a).frame(width: 1120, height: 900), wait: 1.5)
-            // 3) El borrador que prepara el Asistente (con su nota); no se guarda hasta pulsar Guardar
+            // 3) The draft the Assistant prepares (with its note); it isn't saved until Save is pressed
             var b = ModoStore.Draft(); b.id = es ? "reunion" : "meeting"
             b.desc = es ? "Videollamadas: deja Safari y Notas, silencia el sonido y no deja dormir el Mac" : "Video calls: keeps Safari and Notes, mutes the sound and keeps the Mac awake"
             b.keep = "Safari, Notes"; b.keepAwake = true; b.muteSound = true
@@ -180,7 +180,7 @@ enum Snapshot {
             store.cancelEditing()
             fflush(stdout); NSApp.terminate(nil); return
         }
-        // MODO_SNAPSHOT_EDITOR=1 → el editor con varios comandos (un borrador, no se guarda nada)
+        // MODO_SNAPSHOT_EDITOR=1 → the editor with several commands (a draft, nothing is saved)
         if ProcessInfo.processInfo.environment["MODO_SNAPSHOT_EDITOR"] != nil {
             var d = ModoStore.Draft(); d.id = "demo"; d.desc = "Modo de prueba"
             d.runOnStart = "launchctl start actions.runner.uno; launchctl start actions.runner.dos; echo \"a;b\""
@@ -190,7 +190,7 @@ enum Snapshot {
             print("COMANDOS:", ModoStore.commands(d.runOnStart), "|", ModoStore.joinCommands(ModoStore.commands(d.runOnStart)))
             fflush(stdout); NSApp.terminate(nil); return
         }
-        // Generador de modos: guarda uno de prueba con las opciones nuevas (la prueba lo borra después)
+        // Mode generator: saves a test one with the new options (the test deletes it afterwards)
         if ProcessInfo.processInfo.environment["MODO_SNAPSHOT_RENDER"] != nil {
             var d = ModoStore.Draft(); d.id = "zzprueba"; d.desc = "prueba"; d.muteSound = true
             d.runOnStart = "echo entra > /tmp/modo-zz-start.txt"; d.runOnLeave = "echo sale > /tmp/modo-zz-leave.txt"
@@ -199,7 +199,7 @@ enum Snapshot {
             if let p = store.profiles.first(where: { $0.id == "zzprueba" }) { await store.editProfile(p); print("leido:", store.draft?.muteSound ?? false, store.draft?.runOnStart ?? "-", "|", store.draft?.runOnLeave ?? "-") }
             if let draft = store.draft { await shot("22-editor-avanzado", PanelView(store: store, stats: stats, state: { let s = PanelState(); s.section = .modos; return s }()).frame(width: 1120, height: 900), wait: 1.2); _ = draft }
         }
-        // Borrar un modo de fábrica y recuperarlo (reversible: al final queda todo como estaba)
+        // Delete a factory mode and recover it (reversible: everything is left as it was at the end)
         if ProcessInfo.processInfo.environment["MODO_SNAPSHOT_DELETE"] != nil { await store.load() }
         if ProcessInfo.processInfo.environment["MODO_SNAPSHOT_DELETE"] != nil, let normal = store.profiles.first(where: { $0.id == "normal" }) {
             print("antes:", store.profiles.map(\.id), "ocultos:", store.hasHiddenDefaults)
@@ -210,7 +210,7 @@ enum Snapshot {
             await store.recoverFactoryModes()
             print("tras recuperar:", store.profiles.map(\.id), "ocultos:", store.hasHiddenDefaults)
         }
-        // Cerrar procesos: clasificación de los reales y una prueba con un proceso propio (solo se cierra ese PID)
+        // Closing processes: classification of the real ones and a test with a process of our own (only that PID is closed)
         if ProcessInfo.processInfo.environment["MODO_SNAPSHOT_KILL"] != nil {
             let rows = await stats.topProcessesByMemory()
             for row in rows { let t = ProcessKiller.resolve(row); print("proceso:", row.name, "→", t.canClose ? t.label : "BLOQUEADO (\(t.blockedReason ?? ""))") }
@@ -232,7 +232,7 @@ enum Snapshot {
                 ProcessBars(rows: rows, tint: Theme.ram, preselect: blockedName, format: { formatBytes($0, memory: true) })
             }.padding(16).frame(width: 340, height: 520, alignment: .top).background(Color(nsColor: .windowBackgroundColor)), wait: 1.5)
         }
-        // Asistente: pantalla vacía y, si se pide, una prueba real con el comando «claude» (el borrador no se guarda)
+        // Assistant: empty screen and, if asked, a real test with the "claude" command (the draft isn't saved)
         let assistantState = PanelState(); assistantState.section = .asistente
         await assistantState.assistant.detect()
         assistantState.assistant.request = Lang.isSpanish ? "un modo para grabar vídeo: deja solo OBS o el navegador y mantén el Mac despierto" : "a mode for recording video: keep only OBS and the browser, and keep the Mac awake"
@@ -246,7 +246,7 @@ enum Snapshot {
             assistantState.section = .modos
             await shot("15-asistente-borrador", PanelView(store: store, stats: stats, state: assistantState).frame(width: 1120, height: 900), wait: 1.5)
             store.cancelEditing()
-            // Editar un modo que ya existe y pedir sugerencias (también real; no se guarda)
+            // Edit a mode that already exists and ask for suggestions (also real; not saved)
             assistantState.section = .asistente
             assistantState.assistant.target = "codemode"
             assistantState.assistant.request = ""
@@ -257,7 +257,7 @@ enum Snapshot {
             assistantState.section = .modos
             await shot("17-asistente-sugerencias", PanelView(store: store, stats: stats, state: assistantState).frame(width: 1120, height: 900), wait: 1.5)
             store.cancelEditing()
-            // Ideas de modos nuevos (real)
+            // Ideas for new modes (real)
             assistantState.section = .asistente
             assistantState.assistant.target = nil
             assistantState.assistant.request = ""

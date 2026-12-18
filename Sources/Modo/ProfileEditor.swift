@@ -1,12 +1,12 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Editor de un modo (vive en el Panel de control): cuatro grupos (General, Apps, Servicios, Opciones) y los botones fijos abajo.
+/// Editor of a mode (lives in the Control panel): four groups (General, Apps, Services, Options) and the fixed buttons at the bottom.
 struct ProfileEditor: View {
     let store: ModoStore
     @State private var confirmDelete = false
     @State private var confirmRestore = false
-    @State private var advancedOpen: Bool?          // nil = se abre solo si el modo ya usa algo avanzado
+    @State private var advancedOpen: Bool?          // nil = opens by itself only if the mode already uses something advanced
 
     private var hasAdvanced: Bool {
         let x = d.wrappedValue
@@ -14,7 +14,7 @@ struct ProfileEditor: View {
     }
     private var advancedExpanded: Bool { advancedOpen ?? hasAdvanced }
 
-    /// Lo que no necesita todo el mundo: queda plegado salvo que el modo ya lo use
+    /// What not everybody needs: folded away unless the mode already uses it
     private var advanced: some View {
         VStack(alignment: .leading, spacing: 12) {
             Button { advancedOpen = !advancedExpanded } label: {
@@ -31,7 +31,7 @@ struct ProfileEditor: View {
                     Text(L("Se ejecutan uno tras otro, con tu usuario. Úsalos solo si sabes lo que hacen. Ejemplos: «xcrun simctl shutdown all», «launchctl stop ETIQUETA» para apagar un servicio y «launchctl start ETIQUETA» para encenderlo."))
                         .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }.card()
-                // Opciones de versiones anteriores: ya no se editan aquí (se usan comandos). Si el modo las tiene, siguen funcionando y se puede quitarlas.
+                // Options from earlier versions: no longer edited here (commands are used). If the mode has them, they keep working and can be removed.
                 if usesLegacyOptions {
                     HStack(alignment: .center, spacing: 10) {
                         Text(L("Este modo conserva opciones antiguas (%@) que siguen funcionando. Ya no se editan aquí.", legacySummary))
@@ -158,7 +158,7 @@ struct ProfileEditor: View {
         }
     }
 
-    /// Nombres de apps separados por comas, con un botón para elegirlas de /Applications
+    /// App names separated by commas, with a button to choose them from /Applications
     private func appField(_ title: String, _ text: Binding<String>) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title).font(.caption).foregroundStyle(.secondary)
@@ -178,8 +178,8 @@ struct ProfileEditor: View {
 }
 
 
-/// Comandos de Terminal de un modo: uno por fila, con una «x» para quitarlo y un botón para añadir otro.
-/// Por dentro se guardan en una sola línea separada por «;», que es lo que lee el motor.
+/// A mode's Terminal commands: one per row, with an "x" to remove it and a button to add another.
+/// Internally they are saved on a single line separated by ";", which is what the engine reads.
 private struct CommandList: View {
     let title: String
     @Binding var text: String
@@ -209,7 +209,7 @@ private struct CommandList: View {
         }
         .onAppear { load() }
         .onChange(of: rows.map(\.text)) { push() }
-        .onChange(of: text) { if ModoStore.joinCommands(rows.map(\.text)) != text { load() } }   // otro modo o un borrador del asistente
+        .onChange(of: text) { if ModoStore.joinCommands(rows.map(\.text)) != text { load() } }   // another mode or an assistant draft
     }
 
     private func load() { rows = ModoStore.commands(text).map { Row(text: $0) } }

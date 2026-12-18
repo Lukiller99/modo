@@ -1,16 +1,16 @@
 import Foundation
 
-/// Un punto de la curva del ventilador: a esa temperatura (°C), esa fracción del rango del ventilador
-/// (0 = su velocidad mínima, 1 = la máxima).
+/// A point of the fan curve: at that temperature (°C), that fraction of the fan's range
+/// (0 = its minimum speed, 1 = the maximum).
 public struct FanCurvePoint: Equatable, Sendable {
     public var temp: Double
     public var level: Double
     public init(temp: Double, level: Double) { self.temp = temp; self.level = level }
 }
 
-/// Curva «temperatura media del chip → velocidad» de cinco puntos. Siempre válida: los puntos van ordenados por temperatura,
-/// separados al menos `minGap` grados y la velocidad nunca baja al subir la temperatura. A la izquierda del primer punto
-/// y a la derecha del último la curva sigue plana.
+/// Five-point "average chip temperature → speed" curve. Always valid: the points are sorted by temperature,
+/// at least `minGap` degrees apart and the speed never drops as the temperature rises. To the left of the first point
+/// and to the right of the last one the curve stays flat.
 public struct FanCurve: Equatable, Sendable {
     public static let minTemp = 30.0
     public static let maxTemp = 95.0
@@ -23,18 +23,18 @@ public struct FanCurve: Equatable, Sendable {
         self.points = Self.normalized(points)
     }
 
-    // MARK: Ajustes de fábrica
+    // MARK: Factory settings
 
-    /// Poco ruido: el ventilador espera a que el chip esté bastante caliente
+    /// Quiet: the fan waits until the chip is quite hot
     public static let silent = FanCurve(points: [(55, 0), (62, 0.15), (70, 0.40), (78, 0.75), (85, 1)].map { FanCurvePoint(temp: $0.0, level: $0.1) })
-    /// Punto medio: sube de forma progresiva
+    /// Midpoint: rises progressively
     public static let balanced = FanCurve(points: [(45, 0), (55, 0.20), (63, 0.45), (71, 0.75), (78, 1)].map { FanCurvePoint(temp: $0.0, level: $0.1) })
-    /// Lo más fresco posible, aunque haga más ruido (lo que hacía el antiguo modo Freeze)
+    /// As cool as possible, even if it is noisier (what the old Freeze mode did)
     public static let cold = FanCurve(points: [(38, 0.30), (45, 0.45), (52, 0.65), (60, 0.85), (68, 1)].map { FanCurvePoint(temp: $0.0, level: $0.1) })
 
     // MARK: Lectura
 
-    /// Fracción del rango (0…1) que pide la curva a esa temperatura, interpolando en línea recta entre puntos
+    /// Fraction of the range (0…1) the curve asks for at that temperature, interpolating in a straight line between points
     public func level(at temp: Double) -> Double {
         guard let first = points.first, let last = points.last else { return 0 }
         if temp <= first.temp { return first.level }
@@ -47,9 +47,9 @@ public struct FanCurve: Equatable, Sendable {
         return last.level
     }
 
-    // MARK: Edición
+    // MARK: Editing
 
-    /// Mueve un punto sin salirse de lo válido: no pasa a sus vecinos ni baja de la velocidad del anterior
+    /// Moves a point without leaving what is valid: it doesn't pass its neighbors or drop below the previous one's speed
     public mutating func move(_ index: Int, temp: Double, level: Double) {
         guard points.indices.contains(index) else { return }
         let lowT = index == 0 ? Self.minTemp : points[index - 1].temp + Self.minGap
@@ -62,7 +62,7 @@ public struct FanCurve: Equatable, Sendable {
 
     // MARK: Guardado
 
-    /// [temp0, nivel0, temp1, nivel1, …] para guardarlo en las preferencias
+    /// [temp0, level0, temp1, level1, …] to save it in the preferences
     public var encoded: [Double] { points.flatMap { [$0.temp, $0.level] } }
 
     public init?(encoded: [Double]?) {
@@ -70,7 +70,7 @@ public struct FanCurve: Equatable, Sendable {
         self.init(points: stride(from: 0, to: encoded.count, by: 2).map { FanCurvePoint(temp: encoded[$0], level: encoded[$0 + 1]) })
     }
 
-    /// Ordena, limita al rango válido, separa los puntos y evita que la velocidad baje al subir la temperatura
+    /// Sorts, clamps to the valid range, spaces the points out and prevents the speed from dropping as the temperature rises
     private static func normalized(_ input: [FanCurvePoint]) -> [FanCurvePoint] {
         var pts = Array(input.sorted { $0.temp < $1.temp }.prefix(count))
         while pts.count < count { pts.append(FanCurvePoint(temp: (pts.last?.temp ?? minTemp) + minGap, level: pts.last?.level ?? 0)) }
@@ -79,7 +79,7 @@ public struct FanCurve: Equatable, Sendable {
             pts[i].temp = max(pts[i].temp, floorT)
             pts[i].level = min(max(pts[i].level, i == 0 ? 0 : pts[i - 1].level), 1)
         }
-        // Si al separarlos el último se pasó del máximo, se corre todo hacia la izquierda
+        // If after spacing them out the last one went past the maximum, everything is shifted to the left
         for i in stride(from: pts.count - 1, through: 0, by: -1) {
             let ceilT = i == pts.count - 1 ? maxTemp : pts[i + 1].temp - minGap
             pts[i].temp = min(pts[i].temp, ceilT)

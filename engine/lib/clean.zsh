@@ -1,21 +1,21 @@
-# lib/clean.zsh — auditoría y limpieza de disco para `modo clean`.
-# Solo borra cosas que se vuelven a generar solas (cachés, logs viejos, compilaciones temporales).
-# Lo que NO es caché (modelos de IA, imágenes de Docker, datos de simuladores, descargas, Steam…) solo se informa, nunca se borra.
-# Funciones que usa del script principal: running_apps, colores c_*.
+# lib/clean.zsh — disk audit and cleaning for `modo clean`.
+# It only deletes things that regenerate on their own (caches, old logs, temporary builds).
+# What is NOT cache (AI models, Docker images, simulator data, downloads, Steam…) is only reported, never deleted.
+# Functions it uses from the main script: running_apps, c_* colors.
 
-# La app gráfica arranca con un PATH mínimo: añadimos donde suelen vivir docker, uv, etc.
+# The graphical app starts with a minimal PATH: we add where docker, uv, etc. usually live.
 export PATH="$HOME/.local/bin:$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:/Applications/Docker.app/Contents/Resources/bin:$PATH"
 
-CL_AGE=7   # días: los logs más recientes se respetan
+CL_AGE=7   # days: the most recent logs are kept
 
-CL_AUTO=(appcaches logs npm brew uv xcode docker leftovers)   # se limpian con `modo clean run auto`
-CL_OPTIN=(trash)                                    # borrado permanente: solo si se pide por nombre
+CL_AUTO=(appcaches logs npm brew uv xcode docker leftovers)   # they are cleaned with `modo clean run auto`
+CL_OPTIN=(trash)                                    # permanent deletion: only if asked for by name
 
 human() { awk -v b="${1:-0}" 'BEGIN{ split("B KB MB GB TB",u," "); i=1; while(b>=1024&&i<5){b/=1024;i++}; printf((i<3?"%.0f %s":"%.1f %s"), b, u[i]) }'; }
 dirbytes() { local k; [[ -e "$1" ]] || { print 0; return }; k=$(du -sk "$1" 2>/dev/null | tail -1 | cut -f1); print $(( ${k:-0} * 1024 )) }
 dsize() { awk -v v="$1" 'BEGIN{ n=v+0; u=v; sub(/^[0-9.]+/,"",u); m=1; if(u=="kB"||u=="KB")m=1e3; else if(u=="MB")m=1e6; else if(u=="GB")m=1e9; else if(u=="TB")m=1e12; printf "%d", n*m }'; }
 
-# Vaciar el contenido de una carpeta (no la carpeta). Solo dentro de $HOME, nunca un enlace simbólico.
+# Empty a folder's contents (not the folder). Only inside $HOME, never a symbolic link.
 wipe_contents() {
   local d="$1"
   [[ -n "$d" && "$d" == "$HOME/"?* && "$d" != *..* && -d "$d" && ! -L "$d" ]] || return 0
@@ -23,7 +23,7 @@ wipe_contents() {
   return 0
 }
 
-# Carpetas de ~/Library/Caches que se pueden limpiar: no las de Apple, no las de apps abiertas, no Homebrew (va aparte) ni Claude/Modo.
+# Folders in ~/Library/Caches that can be cleaned: not Apple's, not those of open apps, not Homebrew (handled separately) nor Claude/Modo.
 cache_dirs() {
   local base="$HOME/Library/Caches" d name low
   local -a open_ids open_names
@@ -37,11 +37,11 @@ cache_dirs() {
   done
 }
 
-# ── Residuos de apps ya borradas ─────────────────────────────────────────────
-# Al arrastrar una app a la Papelera quedan sus datos en ~/Library. Los detectamos por el identificador
-# de la app (com.empresa.app) y los MOVEMOS A LA PAPELERA (no se borran: se pueden recuperar).
-# Conservador a propósito: si hay UNA app instalada o abierta de la misma empresa (com.google.*, etc.),
-# o Spotlight conoce ese identificador, o se tocó en los últimos 2 días, se deja en paz.
+# ── Leftovers of already-deleted apps ───────────────────────────────────────
+# When an app is dragged to the Trash its data stays in ~/Library. We detect it by the app's identifier
+# (com.company.app) and MOVE IT TO THE TRASH (it isn't deleted: it can be recovered).
+# Conservative on purpose: if there is ONE installed or open app from the same company (com.google.*, etc.),
+# or Spotlight knows that identifier, or it was touched in the last 2 days, it is left alone.
 LO_DIRS=("Application Support" "Preferences" "Containers" "Group Containers" "Saved Application State" "HTTPStorages" "WebKit" "Application Scripts")
 LO_CACHE="${TMPDIR:-/tmp}/modo-leftovers.$$"
 
@@ -55,7 +55,7 @@ lo_installed_ids() {
   running_apps | cut -f1 | tr '[:upper:]' '[:lower:]'
 }
 
-# Nombres de las apps instaladas, solo letras y números (docker, visualstudiocode…)
+# Names of installed apps, letters and digits only (docker, visualstudiocode…)
 lo_installed_names() {
   local app n
   { find /Applications /System/Applications "$HOME/Applications" -maxdepth 3 -name '*.app' -prune 2>/dev/null } | while IFS= read -r app; do
@@ -63,7 +63,7 @@ lo_installed_names() {
   done
 }
 
-# Imprime «id<TAB>ruta» por cada residuo encontrado
+# Prints "id<TAB>path" for each leftover found
 lo_scan() {
   local -A vendors seen_ok seen_bad
   local id v dir entry name norm now=$(date +%s) mt flat n hit
@@ -78,7 +78,7 @@ lo_scan() {
       [[ "$norm" =~ '^(com|org|net|io|app|dev|me|co|ai|de|fr|uk|us|edu|tv|so|xyz|ch|nl|jp|cn|ru|se|eu|it|es|at|ca|au)\.[a-z0-9_-]+\.[a-z0-9._-]+$' ]] || continue
       [[ "$norm" == com.apple.* || "$norm" == org.cups.* || "$norm" == org.python.* || "$norm" == com.breakpad.* ]] && continue
       [[ "$norm" == *claude* || "$norm" == *anthropic* || "$norm" == *modo* ]] && continue
-      flat="${norm//./}"; hit=0   # si el nombre de una app instalada aparece en el identificador, es de esa app
+      flat="${norm//./}"; hit=0   # if an installed app's name appears in the identifier, it belongs to that app
       for n in "${names[@]}"; do [[ "$flat" == *"$n"* ]] && { hit=1; break }; done
       (( hit )) && continue
       v=$(lo_vendor "$norm"); (( ${+vendors[$v]} )) && continue
@@ -98,7 +98,7 @@ lo_label() {
   local -a ids; ids=(${(u)${(f)"$(lo_list | cut -f1)"}})
   (( ${#ids} )) || { print "$(t "Residuos de apps ya borradas (no encontré ninguno)")"; return }
   local -a short roots; short=(); roots=(); local i q r
-  for i in "${ids[@]}"; do q=(${(s:.:)i}); r="${q[1]}.${q[2]}.${q[3]}"; (( ${roots[(Ie)$r]} )) || roots+=("$r"); done   # ru.keepcoder.telegram.* = una sola app
+  for i in "${ids[@]}"; do q=(${(s:.:)i}); r="${q[1]}.${q[2]}.${q[3]}"; (( ${roots[(Ie)$r]} )) || roots+=("$r"); done   # ru.keepcoder.telegram.* = a single app
   for r in "${roots[@]:0:4}"; do q=(${(s:.:)r}); short+=("${q[3]}"); done
   local more=""; (( ${#roots} > 4 )) && more=" +$(( ${#roots} - 4 ))"
   print "$(t "Residuos de apps ya borradas:") ${(j:, :)short}$more $(t "(van a la Papelera, se pueden recuperar)")"
@@ -106,7 +106,7 @@ lo_label() {
 
 lo_size() { local t=0 p; for p in ${(f)"$(lo_list | cut -f2)"}; do t=$(( t + $(dirbytes "$p") )); done; print $t }
 
-# Mueve a la Papelera (nunca borra). Solo rutas directas dentro de ~/Library/<carpeta permitida>.
+# Moves to the Trash (never deletes). Only direct paths inside ~/Library/<allowed folder>.
 lo_trash() {
   local p dir ok dest
   for p in ${(f)"$(lo_list | cut -f2)"}; do
@@ -166,7 +166,7 @@ cl_clean() {
   return 0
 }
 
-# Lo que ocupa espacio pero NO es caché: solo se informa. «etiqueta<TAB>bytes<TAB>qué hacer»
+# What takes up space but is NOT cache: only reported. "label<TAB>bytes<TAB>what to do"
 cl_manual() {
   local b
   b=$(dirbytes "$HOME/.cache/huggingface");        (( b > 100000000 )) && print -r -- "$(t "Modelos de Hugging Face")"$'\t'$b$'\t'"$(t "Se pueden volver a bajar; revisa cuáles usas y borra el resto (~/.cache/huggingface).")"
@@ -182,9 +182,9 @@ cl_manual() {
   return 0
 }
 
-# modo clean            → auditoría legible (no borra nada)
-# modo clean --plain    → «AUTO|OPTIN<TAB>id<TAB>etiqueta<TAB>bytes» y «MANUAL<TAB>etiqueta<TAB>bytes<TAB>consejo»
-# modo clean run <ids|auto> [--plain] → borra esas categorías y cuenta lo liberado
+# modo clean            → readable audit (deletes nothing)
+# modo clean --plain    → "AUTO|OPTIN<TAB>id<TAB>label<TAB>bytes" and "MANUAL<TAB>label<TAB>bytes<TAB>advice"
+# modo clean run <ids|auto> [--plain] → deletes those categories and reports what was freed
 clean_cmd() {
   local sub="${1:-audit}" plain=0 a
   for a in "$@"; do [[ "$a" == --plain ]] && plain=1; done
@@ -195,10 +195,10 @@ clean_cmd() {
       local id before after freed total=0
       for id in "${ids[@]}"; do
         (( ${CL_AUTO[(Ie)$id]} || ${CL_OPTIN[(Ie)$id]} )) || { echo "  ${c_red}$(t "categoría desconocida:") $id${c_off}"; continue }
-        [[ "$id" == leftovers ]] && rm -f "$LO_CACHE"   # lista fresca: no fiarse de una medición vieja
+        [[ "$id" == leftovers ]] && rm -f "$LO_CACHE"   # fresh list: don't trust an old measurement
         before=$(cl_size "$id"); (( plain )) || echo "${c_bold}$(cl_label $id)${c_off}  ${c_dim}(≈ $(human $before))${c_off}"
         cl_clean "$id"
-        if [[ "$id" == leftovers ]]; then   # van a la Papelera: no cuentan como espacio liberado hasta vaciarla
+        if [[ "$id" == leftovers ]]; then   # they go to the Trash: they don't count as freed space until it is emptied
           echo "✔ $(t "Residuos de apps:") $(t "movió") $(human $before) $(t "a la Papelera (se libera al vaciarla)")"; continue
         fi
         after=$(cl_size "$id"); freed=$(( before > after ? before - after : 0 )); total=$(( total + freed ))

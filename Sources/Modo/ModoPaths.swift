@@ -1,9 +1,9 @@
 import Foundation
 
-/// Dónde vive cada cosa.
-/// - **Motor** (script `modo`, `lib/`, perfiles por defecto): dentro de Modo.app, solo lectura.
-/// - **Datos del usuario** (modos propios, `keep.txt`, estado): `~/Library/Application Support/Modo`.
-/// En desarrollo (`swift run`) todo vive junto en `engine/`. `MODO_SCRIPT` y `MODO_HOME` lo sobrescriben.
+/// Where everything lives.
+/// - **Engine** (`modo` script, `lib/`, default profiles): inside Modo.app, read-only.
+/// - **User data** (own modes, `keep.txt`, state): `~/Library/Application Support/Modo`.
+/// In development (`swift run`) everything lives together in `engine/`. `MODO_SCRIPT` and `MODO_HOME` override it.
 enum ModoPaths {
     static let script: String = {
         let env = ProcessInfo.processInfo.environment
@@ -22,6 +22,6 @@ enum ModoPaths {
         return engine
     }()
 
-    /// El script lee MODO_HOME del entorno; lo fijamos una vez para todos los procesos que lance la app.
+    /// The script reads MODO_HOME from the environment; we set it once for every process the app launches.
     static func exportEnvironment() { setenv("MODO_HOME", data.path, 1) }
 }

@@ -3,7 +3,7 @@ import ModoKit
 import Observation
 import SwiftUI
 
-/// Qué paneles están abiertos ahora (para pedir procesos solo mientras se miran)
+/// Which panels are open right now (to request processes only while they are being looked at)
 @MainActor
 @Observable
 final class PopoverTracker {
@@ -12,7 +12,7 @@ final class PopoverTracker {
     func set(_ kind: WidgetKind, open value: Bool) { if value { open.insert(kind) } else { open.remove(kind) } }
 }
 
-/// Lo que se ve al pulsar el ícono de un widget en la barra de menú
+/// What is shown when a widget's icon in the menu bar is clicked
 struct WidgetPopoverView: View {
     let kind: WidgetKind
     let store: ModoStore
@@ -32,7 +32,7 @@ struct WidgetPopoverView: View {
             }
         }
         .tint(Theme.accent)
-        .id(AppSettings.shared.accent)      // al cambiar el color se redibuja
+        .id(AppSettings.shared.accent)      // when the color changes it is redrawn
     }
 }
 
@@ -55,15 +55,15 @@ func uptimeText() -> String {
     return d > 0 ? "\(d) d \(h) h" : h > 0 ? "\(h) h \(m) min" : "\(m) min"
 }
 
-/// Una píldora solo aparece cuando algo pide atención; si todo va normal, no hay nada que decir
+/// A pill only appears when something needs attention; if everything is normal, there is nothing to say
 func loadChip(_ fraction: Double) -> (String, Color)? {
     fraction > 0.9 ? (L("Alto"), Theme.bad) : nil
 }
 
-/// Dato concreto en lugar de una etiqueta de ánimo: lo más alto que llegó en el historial
+/// A concrete figure instead of a mood label: the highest it reached in the history
 func peakNote(_ values: [Double]) -> String? { values.count > 3 ? L("pico ") + percent(values.max() ?? 0) : nil }
 
-/// Cuánto tiempo abarca el historial de las gráficas (60 muestras, una por intervalo de actualización)
+/// How long the charts' history spans (60 samples, one per refresh interval)
 @MainActor
 func historySpan() -> String {
     let seconds = 60 * AppSettings.shared.statsInterval
@@ -95,7 +95,7 @@ private struct PanelShell<Content: View>: View {
     }
 }
 
-/// Historial: línea suave con relleno. Se alinea a la derecha (lo más reciente).
+/// History: smooth line with fill. Aligned to the right (the most recent).
 struct Sparkline: View {
     let series: [(values: [Double], color: Color)]
     var maxValue: Double = 1
@@ -121,14 +121,14 @@ struct Sparkline: View {
     }
 }
 
-/// Tarjeta principal: título pequeño, número grande y estado arriba; la gráfica va debajo, en su propia franja
+/// Main card: small title, big number and status on top; the chart goes below, in its own strip
 private struct HeroCard: View {
     let title: String
     let value: String
     var detail: String?
     let tint: Color
     var chip: (String, Color)?
-    var note: String?                  // dato callado, a la derecha, cuando no hay nada que avisar
+    var note: String?                  // quiet data, on the right, when there is nothing to warn about
     let series: [(values: [Double], color: Color)]
     var maxValue: Double = 1
 
@@ -158,7 +158,7 @@ private struct HeroCard: View {
     }
 }
 
-/// Mosaico con un dato
+/// Tile with one piece of data
 struct Tile: View {
     let icon: String
     let value: String
@@ -182,11 +182,11 @@ struct TileGrid<Content: View>: View {
     }
 }
 
-/// Barra partida en tramos, con su leyenda debajo
+/// Bar split into segments, with its legend below
 struct SegmentBar: View {
     let parts: [(label: String, value: Double, color: Color)]
     let total: Double
-    var memory = true              // true: unidades de memoria (GB binarios); false: de disco
+    var memory = true              // true: memory units (binary GB); false: disk units
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -221,8 +221,8 @@ struct OptionalCard: ViewModifier {
     func body(content: Content) -> some View { if framed { content.card(padding: 14) } else { content } }
 }
 
-/// Núcleos del procesador como un ecualizador: una barra por núcleo, más alta cuanto más trabaja.
-/// Van en grupos por tipo (ahorradores, potentes, super), cada uno de su color, con su promedio debajo.
+/// Processor cores as an equalizer: one bar per core, taller the harder it works.
+/// They go in groups by type (efficiency, performance, super), each in its own color, with its average below.
 struct CoreHeat: View {
     let cores: [Double]
     let groups: [CoreGroup]
@@ -290,12 +290,12 @@ struct CoreHeat: View {
     }
 }
 
-/// Procesos con una barra proporcional detrás del nombre. Al tocar uno se abre debajo la barra de «Cerrar» / «Forzar».
+/// Processes with a proportional bar behind the name. Tapping one opens the "Cerrar" / "Forzar" bar below it.
 struct ProcessBars: View {
     let rows: [ProcessRow]
     let tint: Color
-    var closable = true                   // false: solo se mira (la lista de CPU no deja cerrar procesos)
-    var preselect: String? = nil          // solo para las capturas de prueba
+    var closable = true                   // false: view only (the CPU list doesn't allow closing processes)
+    var preselect: String? = nil          // only for the test screenshots
     let format: (Double) -> String
     @State private var selected: String?
     @State private var target: ProcessTarget?
@@ -453,7 +453,7 @@ private struct GPUPanel: View {
     }
 }
 
-// MARK: - Disco (aquí vive «Limpiar disco»)
+// MARK: - Disk ("Limpiar disco" lives here)
 
 private struct DiskPanel: View {
     let store: ModoStore
@@ -467,7 +467,7 @@ private struct DiskPanel: View {
         }
     }
 
-    /// En qué se va el espacio, como la barra de la RAM: se calcula al abrir el panel
+    /// Where the space goes, like the RAM bar: computed when the panel is opened
     @ViewBuilder
     private func breakdown(total: Double, free: Double) -> some View {
         let b = stats.breakdown
@@ -495,7 +495,7 @@ private struct DiskPanel: View {
             HeroCard(title: L("Espacio usado"), value: percent(used), detail: L("%@ libres de %@", formatBytes(d.free), formatBytes(d.total)), tint: Theme.disk,
                      chip: used >= 0.9 ? (L("Casi lleno"), Theme.bad) : nil, note: L("SSD %@", degrees(stats.reading.ssdTemp)), series: [(stats.writeHistory, Theme.temp), (stats.readHistory, Theme.cpu)], maxValue: peak)
             breakdown(total: d.total, free: d.free)
-            // Limpiar disco: vive aquí, junto al espacio
+            // Clean disk: lives here, next to the space
             HStack(spacing: 12) {
                 IconBadge(symbol: "sparkles", tint: Theme.accent, size: 36)
                 VStack(alignment: .leading, spacing: 1) {
@@ -517,7 +517,7 @@ private struct DiskPanel: View {
 
 // MARK: - Ventilador
 
-/// Medidor de velocidad del ventilador: segmentos planos de 0 al máximo, con el mínimo marcado y, si lo hay, el objetivo de la curva
+/// Fan speed gauge: flat segments from 0 to the maximum, with the minimum marked and, if there is one, the curve's target
 private struct FanSpeedBar: View {
     let fan: FanInfo
     var target: Int?
@@ -542,7 +542,7 @@ private struct FanSpeedBar: View {
                             .frame(width: segment)
                     }
                 }
-                // Marca del mínimo: la velocidad más baja a la que gira
+                // Minimum mark: the lowest speed it spins at
                 Rectangle().fill(Color.primary.opacity(0.55)).frame(width: 1.5, height: 18)
                     .offset(x: w * fan.minRPM / maxRPM - 0.75, y: -2)
             }
@@ -559,20 +559,20 @@ private struct FanSpeedBar: View {
     }
 }
 
-/// Lleva la cuenta del giro de la hélice. Suma lo que gira en cada fotograma (calcular el ángulo desde la hora daba un salto
-/// cada vez que cambiaban las RPM, o sea cada segundo) y acelera o frena poco a poco. Vive fuera de la vista para que el giro
-/// no se reinicie cuando la pantalla se vuelve a dibujar.
+/// Keeps count of the propeller's rotation. It adds up what it turns on each frame (computing the angle from the time made it jump
+/// every time the RPM changed, i.e. every second) and speeds up or slows down gradually. It lives outside the view so the rotation
+/// doesn't restart when the screen is redrawn.
 @MainActor
 private final class FanSpin {
     static let shared = FanSpin()
-    private var turns = 0.0              // vueltas acumuladas (solo importa la parte decimal)
-    private var speed = 0.15             // vueltas por segundo ahora mismo
+    private var turns = 0.0              // accumulated turns (only the fractional part matters)
+    private var speed = 0.15             // turns per second right now
     private var last: Date?
 
     func angle(at date: Date, target: Double) -> Double {
         if let last, date > last {
-            let dt = min(date.timeIntervalSince(last), 0.1)             // si estuvo oculta un rato, no se da un salto
-            speed += (target - speed) * min(1, dt * 2.5)                // el cambio de velocidad es gradual
+            let dt = min(date.timeIntervalSince(last), 0.1)             // if it was hidden for a while, there is no jump
+            speed += (target - speed) * min(1, dt * 2.5)                // the speed change is gradual
             turns = (turns + speed * dt).truncatingRemainder(dividingBy: 1)
         }
         if last.map({ date > $0 }) ?? true { last = date }
@@ -580,7 +580,7 @@ private final class FanSpin {
     }
 }
 
-/// Hélice que gira más rápido cuanto más rápido va el ventilador (a escala: a 1 000 RPM reales no se vería nada)
+/// Propeller that spins faster the faster the fan goes (to scale: at a real 1,000 RPM nothing would be visible)
 struct SpinningFan: View {
     let rpm: Double
     let tint: Color
@@ -594,7 +594,7 @@ struct SpinningFan: View {
     }
 }
 
-/// Gráfica de la curva: temperatura en horizontal, velocidad en vertical. Los cinco puntos se arrastran con el ratón.
+/// Curve chart: temperature horizontal, speed vertical. The five points are dragged with the mouse.
 private struct FanCurveEditor: View {
     let fan: FanInfo
     let temp: Double
@@ -603,7 +603,7 @@ private struct FanCurveEditor: View {
 
     @State private var dragging: Int?
     private let leftInset: CGFloat = 42, rightInset: CGFloat = 8, topInset: CGFloat = 8, bottomInset: CGFloat = 20
-    /// Líneas de velocidad: del mínimo al máximo del ventilador, cada cuarto del rango
+    /// Speed lines: from the fan's minimum to its maximum, every quarter of the range
     private static let levels = [0.0, 0.25, 0.5, 0.75, 1.0]
 
     private func rpmLabel(_ level: Double) -> Int {
@@ -619,18 +619,18 @@ private struct FanCurveEditor: View {
             let x: (Double) -> CGFloat = { plot.minX + CGFloat(($0 - FanCurve.minTemp) / (FanCurve.maxTemp - FanCurve.minTemp)) * plot.width }
             let y: (Double) -> CGFloat = { plot.maxY - CGFloat($0) * plot.height }
             ZStack(alignment: .topLeading) {
-                // Fondo: líneas de velocidad (mínimo, cuartos y máximo)
+                // Background: speed lines (minimum, quarters and maximum)
                 ForEach(Self.levels, id: \.self) { l in
                     Path { p in p.move(to: CGPoint(x: plot.minX, y: y(l))); p.addLine(to: CGPoint(x: plot.maxX, y: y(l))) }
                         .stroke(Color.primary.opacity(0.10), style: StrokeStyle(lineWidth: 1, dash: l == 0 || l == 1 ? [] : [3, 3]))
-                    // Las RPM de cada línea (las de en medio, redondeadas a 100)
+                    // The RPM of each line (the middle ones, rounded to 100)
                     Text(verbatim: "\(rpmLabel(l))").font(.caption2).foregroundStyle(.secondary).fixedSize().position(x: leftInset / 2 - 2, y: y(l))
                 }
                 ForEach(Array(stride(from: 40.0, through: 90.0, by: 10.0)), id: \.self) { t in
                     Text("\(Int(t))°").font(.caption2).foregroundStyle(.secondary).fixedSize().position(x: x(t), y: plot.maxY + 11)
                 }
 
-                // Área y línea de la curva (plana a los lados)
+                // Area and line of the curve (flat at the sides)
                 let line = Path { p in
                     p.move(to: CGPoint(x: plot.minX, y: y(curve.points[0].level)))
                     for pt in curve.points { p.addLine(to: CGPoint(x: x(pt.temp), y: y(pt.level))) }
@@ -643,7 +643,7 @@ private struct FanCurveEditor: View {
                 .fill(LinearGradient(colors: [Theme.cpu.opacity(0.28), Theme.cpu.opacity(0.04)], startPoint: .top, endPoint: .bottom))
                 line.stroke(Theme.cpu, style: StrokeStyle(lineWidth: 2, lineJoin: .round))
 
-                // Dónde está el chip ahora
+                // Where the chip is now
                 if temp >= FanCurve.minTemp {
                     let t = min(temp, FanCurve.maxTemp)
                     Path { p in p.move(to: CGPoint(x: x(t), y: plot.minY)); p.addLine(to: CGPoint(x: x(t), y: plot.maxY)) }
@@ -651,7 +651,7 @@ private struct FanCurveEditor: View {
                     Circle().fill(Theme.warn).frame(width: 7, height: 7).position(x: x(t), y: y(curve.level(at: t)))
                 }
 
-                // Los cinco puntos
+                // The five points
                 ForEach(curve.points.indices, id: \.self) { i in
                     let on = dragging == i || selected == i
                     Circle().fill(Color(nsColor: .windowBackgroundColor)).frame(width: on ? 16 : 13, height: on ? 16 : 13)
@@ -663,7 +663,7 @@ private struct FanCurveEditor: View {
             .gesture(DragGesture(minimumDistance: 0)
                 .onChanged { v in
                     if dragging == nil {
-                        // Se agarra el punto más cercano al lugar donde se empezó a arrastrar
+                        // The point closest to where the drag started is grabbed
                         dragging = curve.points.indices.min { a, b in
                             hypot(x(curve.points[a].temp) - v.startLocation.x, y(curve.points[a].level) - v.startLocation.y) <
                             hypot(x(curve.points[b].temp) - v.startLocation.x, y(curve.points[b].level) - v.startLocation.y)
@@ -673,7 +673,7 @@ private struct FanCurveEditor: View {
                     guard let i = dragging else { return }
                     let t = FanCurve.minTemp + Double((v.location.x - plot.minX) / plot.width) * (FanCurve.maxTemp - FanCurve.minTemp)
                     let l = Double((plot.maxY - v.location.y) / plot.height)
-                    // La velocidad se ajusta de 100 en 100 RPM
+                    // The speed snaps in steps of 100 RPM
                     let span = max(fan.maxRPM - fan.minRPM, 1)
                     let rpm = ((fan.minRPM + min(max(l, 0), 1) * span) / 100).rounded() * 100
                     profiles.movePoint(i, temp: t.rounded(), level: (min(max(rpm, fan.minRPM), fan.maxRPM) - fan.minRPM) / span)
@@ -686,7 +686,7 @@ private struct FanCurveEditor: View {
 
 private struct FanCard: View {
     let fan: FanInfo
-    /// Temperatura media del chip (la que usa la curva y la que enseña el panel)
+    /// Average chip temperature (the one the curve uses and the panel shows)
     let chipTemp: Double
     let refresh: @MainActor @Sendable () -> Void
     private let controller = FanController.shared
@@ -710,7 +710,7 @@ private struct FanCard: View {
             }
             FanSpeedBar(fan: fan, target: curveOn ? profiles.targetRPM : nil)
             Divider()
-            // Dos modos: lo decide el Mac, o lo decides tú con una curva
+            // Two modes: the Mac decides, or you decide with a curve
             HStack(spacing: 8) {
                 modeButton(title: L("Automático"), subtitle: L("Lo decide el Mac"), systemImage: "wand.and.stars", tint: Theme.good, active: !curveOn) {
                     profiles.deactivate()
@@ -746,7 +746,7 @@ private struct FanCard: View {
             Spacer(minLength: 0)
         }
         FanCurveEditor(fan: fan, temp: chipTemp, profiles: profiles, selected: $selected)
-        // Qué dice el punto elegido, o qué hay ahora mismo
+        // What the chosen point says, or what is happening right now
         Group {
             if let i = selected, profiles.curve.points.indices.contains(i) {
                 let p = profiles.curve.points[i]
@@ -799,7 +799,7 @@ private struct FanCard: View {
 
 // MARK: - Consumo
 
-/// Wh → «123 Wh» o «1,23 kWh»
+/// Wh → "123 Wh" or "1.23 kWh"
 func formatEnergy(_ wh: Double) -> String {
     wh >= 1000 ? String(format: "%.2f kWh", wh / 1000) : String(format: "%.0f Wh", wh)
 }
@@ -809,7 +809,7 @@ private struct PowerPanel: View {
 
     var body: some View {
         let watts = stats.reading.power ?? 0
-        // A este ritmo medio, cuánta energía gastaría en un mes encendido
+        // At this average rate, how much energy it would use in a month switched on
         let perMonth = stats.powerAvg * 24 * 30 / 1000
         PanelShell(title: L("Consumo"), icon: "powerplug.fill", tint: Theme.power) {
             HeroCard(title: L("Potencia del Mac"), value: String(format: "%.1f W", watts), detail: L("Lo que gasta todo el equipo ahora mismo"), tint: Theme.power, note: stats.powerHistory.count > 3 ? String(format: "pico %.1f W", stats.powerHistory.max() ?? 0) : nil,
@@ -860,7 +860,7 @@ private struct TempPanel: View {
             HeroCard(title: L("Chip (media)"), value: degrees(stats.reading.cpuTemp),
                      detail: L("Más caliente %@ · más frío %@", degrees(die.max()), degrees(die.min())), tint: Theme.temp,
                      chip: cpu > 85 ? (L("Caliente"), Theme.bad) : nil, series: [])
-            // Las tres temperaturas, juntas y a la vista
+            // The three temperatures, together and in view
             HStack(spacing: 8) {
                 Tile(icon: "cpu", value: degrees(stats.reading.coreTemp), caption: "CPU", tint: Theme.cpu)
                 Tile(icon: "display", value: degrees(stats.reading.gpuTemp), caption: "GPU", tint: Theme.gpu)

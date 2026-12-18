@@ -3,7 +3,7 @@ import ModoKit
 import Observation
 import SwiftUI
 
-// MARK: - Ventana del Panel de control
+// MARK: - Control panel window
 
 enum PanelSection: String, CaseIterable, Identifiable {
     case dashboard, widgets, modos, asistente, apariencia, permisos, general
@@ -52,7 +52,7 @@ enum PanelSection: String, CaseIterable, Identifiable {
         case .general: Color(white: 0.5)
         }
     }
-    /// Las secciones, agrupadas como en la barra lateral
+    /// The sections, grouped as in the sidebar
     static let groups: [(title: String, items: [PanelSection])] = [
         (L("Sistema"), [.dashboard, .widgets]),
         (L("Modos"), [.modos, .asistente]),
@@ -67,7 +67,7 @@ final class PanelState {
     let assistant = AssistantStore()
 }
 
-/// Si la ventana del panel está a la vista (para leer datos pesados solo mientras se miran)
+/// Whether the panel window is in view (to read heavy data only while it is being looked at)
 @MainActor
 @Observable
 final class PanelVisibility {
@@ -75,7 +75,7 @@ final class PanelVisibility {
     var windowOpen = false
 }
 
-/// Abre (y recuerda) la ventana del Panel de control. Mientras está abierta, Modo aparece también en el Dock y en Cmd-Tab.
+/// Opens (and remembers) the Control panel window. While it is open, Modo also appears in the Dock and in Cmd-Tab.
 @MainActor
 final class PanelController: NSObject, NSWindowDelegate {
     static let shared = PanelController()
@@ -102,7 +102,7 @@ final class PanelController: NSObject, NSWindowDelegate {
             w.minSize = NSSize(width: 900, height: 600)
             w.isReleasedWhenClosed = false
             w.delegate = self
-            // Recuerda el tamaño y la posición; la primera vez se centra
+            // Remembers the size and position; the first time it is centered
             if !w.setFrameUsingName("ModoPanel") { w.center() }
             w.setFrameAutosaveName("ModoPanel")
             window = w
@@ -141,10 +141,10 @@ struct PanelView: View {
         .frame(minWidth: 900, minHeight: 600)
         .background(shortcuts)
         .tint(Theme.accent)
-        .id(settings.accent)        // al cambiar el color, se redibuja todo
+        .id(settings.accent)        // when the color changes, everything is redrawn
     }
 
-    // MARK: Barra lateral
+    // MARK: Sidebar
 
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -183,7 +183,7 @@ struct PanelView: View {
         section == .modos && !store.profiles.isEmpty ? "\(store.profiles.count)" : nil
     }
 
-    /// Abajo: el modo activo y la versión
+    /// Bottom: the active mode and the version
     private var footer: some View {
         VStack(alignment: .leading, spacing: 8) {
             Divider()
@@ -194,7 +194,7 @@ struct PanelView: View {
         .padding(.horizontal, 4)
     }
 
-    // MARK: Barra superior
+    // MARK: Top bar
 
     private var topBar: some View {
         HStack(spacing: 12) {
@@ -233,7 +233,7 @@ struct PanelView: View {
         }
     }
 
-    /// ⌘1…⌘7 cambian de sección; ⌘N crea un modo
+    /// ⌘1…⌘7 switch section; ⌘N creates a mode
     private var shortcuts: some View {
         ZStack {
             ForEach(Array(PanelSection.allCases.enumerated()), id: \.element) { index, section in
@@ -247,7 +247,7 @@ struct PanelView: View {
     }
 }
 
-/// Una fila de la barra lateral: ícono de color, nombre y (si hace falta) un contador
+/// A sidebar row: colored icon, name and (if needed) a counter
 private struct SidebarRow: View {
     let section: PanelSection
     let selected: Bool
@@ -281,9 +281,9 @@ private struct SidebarRow: View {
     }
 }
 
-// MARK: - Piezas comunes del panel
+// MARK: - Common panel pieces
 
-/// Un panel con desplazamiento: la columna se centra y no pasa de un ancho cómodo de lectura
+/// A scrolling panel: the column is centered and doesn't exceed a comfortable reading width
 private struct PaneScroll<Content: View>: View {
     var width: CGFloat = 700
     @ViewBuilder let content: Content
@@ -349,7 +349,7 @@ private struct AssistantPane: View {
         let empty = assistant.request.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         let blocked = !assistant.isReady(assistant.provider) || assistant.phase == .working
         return VStack(alignment: .leading, spacing: 14) {
-            // ¿Modo nuevo o uno que ya existe?
+            // A new mode or an existing one?
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 6) {
                     targetButton(L("Modo nuevo"), symbol: "plus", selected: !editing) { assistant.target = nil }
@@ -491,7 +491,7 @@ private struct AssistantPane: View {
     }
 }
 
-// MARK: - Modos
+// MARK: - Modes
 
 private struct ModesPane: View {
     let store: ModoStore
@@ -722,7 +722,7 @@ private struct AppearancePane: View {
     }
 }
 
-/// Fila de círculos de color para elegir el color de un widget
+/// Row of colored circles to pick a widget's color
 private struct TintPicker: View {
     @Binding var selection: WidgetTint
 
@@ -755,7 +755,7 @@ private struct TintPicker: View {
     }
 }
 
-/// La barra de menú tal como queda con los widgets activos (se redibuja al cambiar el estilo)
+/// The menu bar as it ends up with the active widgets (redrawn when the style changes)
 private struct WidgetBarPreview: View {
     let stats: StatsStore
     var showTitle = true
@@ -829,7 +829,7 @@ private struct PermissionsPane: View {
     }
 }
 
-/// Ventilador: activar una vez el acceso para no escribir la contraseña en cada cambio
+/// Fan: enable access once so you don't type the password on every change
 private struct FanAccessCard: View {
     private let fans = FanController.shared
 

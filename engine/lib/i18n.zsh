@@ -1,5 +1,5 @@
-# lib/i18n.zsh — idioma de los mensajes del motor.
-# El idioma lo pone la app en MODO_LANG (es/en); desde la terminal se usa el del sistema. Español por defecto.
+# lib/i18n.zsh — language of the engine's messages.
+# The app sets the language in MODO_LANG (es/en); from the terminal the system's is used. Spanish by default.
 case "${MODO_LANG:-${LC_ALL:-${LC_MESSAGES:-${LANG:-es}}}}" in en*) MODO_EN=1 ;; *) MODO_EN=0 ;; esac
 typeset -gA EN_MSG
 EN_MSG=(
@@ -101,5 +101,5 @@ EN_MSG=(
   '¿existe? mira '\''ollama list'\''' 'does it exist? check '\''ollama list'\'''
   'Descargando modelos y restaurando Ollama normal…' 'Unloading models and restoring normal Ollama…'
 )
-# t "texto en español" → el mismo texto en inglés si el idioma es inglés y existe la traducción
+# t "Spanish text" → the same text in English if the language is English and the translation exists
 t() { if (( MODO_EN )) && [[ -n "${EN_MSG[$1]-}" ]]; then print -rn -- "${EN_MSG[$1]}"; else print -rn -- "$1"; fi }

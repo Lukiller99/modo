@@ -1,5 +1,5 @@
-# Apps que modo NO cierra en ningún modo (además de Finder y Modo, que siempre se conservan).
-# Una por línea, con el nombre que ves en el Dock. Ejemplos (quita el # para activarlas):
+# Apps that modo does NOT close in any mode (besides Finder and Modo, which are always kept).
+# One per line, with the name you see in the Dock. Examples (remove the # to enable them):
 # Warp
 # Visual Studio Code
 # Microsoft Edge

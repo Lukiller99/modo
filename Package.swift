@@ -5,9 +5,9 @@ let package = Package(
     name: "Modo",
     platforms: [.macOS(.v15)],
     targets: [
-        // Código compartido: ejecutar el script `modo` y leer la memoria
+        // Shared code: run the `modo` script and read memory
         .target(name: "ModoKit", path: "Sources/ModoKit"),
-        // App de barra de menú para cambiar de modo
+        // Menu bar app to switch modes
         .executableTarget(name: "Modo", dependencies: ["ModoKit"], path: "Sources/Modo"),
     ]
 )

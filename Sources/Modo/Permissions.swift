@@ -5,8 +5,8 @@ import Observation
 
 enum PermissionState { case granted, missing, unknown }
 
-/// Qué permisos de macOS necesita Modo, para qué, y si ya los tiene.
-/// macOS no deja darlos por la app: solo se pueden pedir (Automatización) o abrir el ajuste donde el usuario los activa.
+/// Which macOS permissions Modo needs, what for, and whether it already has them.
+/// macOS doesn't let the app grant them: they can only be requested (Automation) or the setting opened where the user turns them on.
 @MainActor
 @Observable
 final class PermissionsModel {
@@ -14,12 +14,12 @@ final class PermissionsModel {
     private(set) var disk: PermissionState = .unknown
     private(set) var automation: PermissionState = .unknown
     private(set) var folder: PermissionState = .unknown
-    /// Carpeta protegida donde vive el kit de Modo (Escritorio, Documentos o Descargas), si es el caso
+    /// Protected folder where the Modo kit lives (Desktop, Documents or Downloads), if that is the case
     private(set) var protectedFolder: (name: String, path: String)?
 
     var allGranted: Bool { disk == .granted && automation == .granted && (protectedFolder == nil || folder == .granted) }
 
-    /// Dónde está el script de Modo: si cuelga de una carpeta que macOS protege, hay que darle acceso
+    /// Where the Modo script is: if it hangs from a folder macOS protects, it has to be given access
     func watch(scriptPath: String) {
         let home = NSHomeDirectory()
         for (name, dir) in [(L("Escritorio"), "Desktop"), (L("Documentos"), "Documents"), (L("Descargas"), "Downloads")] where scriptPath.hasPrefix("\(home)/\(dir)/") {
@@ -38,7 +38,7 @@ final class PermissionsModel {
         }
     }
 
-    /// Muestra el aviso de macOS («Modo quiere controlar System Events»)
+    /// Shows the macOS prompt ("Modo wants to control System Events")
     func requestAutomation() {
         Task {
             let status = await Task.detached { Self.automationStatus(ask: true) }.value
@@ -48,7 +48,7 @@ final class PermissionsModel {
 
     // MARK: Comprobaciones
 
-    /// Acceso total al disco: sin él macOS esconde la Papelera y las carpetas protegidas de ~/Library
+    /// Full Disk Access: without it macOS hides the Trash and the protected folders of ~/Library
     nonisolated private static func checkDisk() -> PermissionState {
         let path = NSHomeDirectory() + "/.Trash"
         guard let dir = opendir(path) else { return errno == EPERM || errno == EACCES ? .missing : .unknown }
@@ -56,14 +56,14 @@ final class PermissionsModel {
         return .granted
     }
 
-    /// Carpeta protegida (Escritorio…). Ojo: si macOS aún no preguntó, abrirla hace que pregunte, por eso va fuera del hilo principal
+    /// Protected folder (Desktop…). Careful: if macOS hasn't asked yet, opening it makes it ask, which is why it runs off the main thread
     nonisolated private static func checkFolder(_ path: String) -> PermissionState {
         guard let dir = opendir(path) else { return errno == EPERM || errno == EACCES ? .missing : .unknown }
         closedir(dir)
         return .granted
     }
 
-    /// Automatización de System Events (con él Modo sabe qué apps hay abiertas y las cierra)
+    /// System Events automation (with it Modo knows which apps are open and closes them)
     nonisolated private static func automationStatus(ask: Bool) -> OSStatus {
         let target = NSAppleEventDescriptor(bundleIdentifier: "com.apple.systemevents")
         return AEDeterminePermissionToAutomateTarget(target.aeDesc, AEEventClass(typeWildCard), AEEventID(typeWildCard), ask)
@@ -73,7 +73,7 @@ final class PermissionsModel {
         switch status {
         case noErr: .granted
         case OSStatus(errAEEventNotPermitted), OSStatus(errAEEventWouldRequireUserConsent): .missing
-        default: .unknown         // p. ej. System Events todavía no está abierto
+        default: .unknown         // e.g. System Events isn't running yet
         }
     }
 
@@ -86,7 +86,7 @@ final class PermissionsModel {
 
     private func open(_ url: String) { if let u = URL(string: url) { NSWorkspace.shared.open(u) } }
 
-    /// La primera vez que se abre la app: pide lo que falta y enseña la pantalla de permisos (una sola vez)
+    /// The first time the app is opened: asks for what is missing and shows the permissions screen (only once)
     func onboardIfNeeded(show: @escaping () -> Void) {
         let key = "permissions.onboarded"
         guard !UserDefaults.standard.bool(forKey: key) else { return }
