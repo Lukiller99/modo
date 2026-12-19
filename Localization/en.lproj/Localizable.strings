@@ -524,3 +524,4 @@
 "Claude: %@ de %@" = "Claude: %@ of %@";
 "Se reinicia en %@." = "Resets in %@.";
 "Cargando" = "Loading";
+"Render" = "Render";

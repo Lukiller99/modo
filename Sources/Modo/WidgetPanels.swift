@@ -395,19 +395,22 @@ struct Tile: View {
     var tint: Color = .secondary
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Image(systemName: icon).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.legible(tint))
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 6) {
+                Image(systemName: icon).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.legible(tint)).frame(width: 14)
+                Text(caption).font(.system(size: 12)).foregroundStyle(Theme.softText).lineLimit(1).minimumScaleFactor(0.8)
+            }
             Text(value).font(.system(size: 18, weight: .semibold, design: .rounded)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
-            Text(caption).font(.system(size: 12)).foregroundStyle(Theme.softText)
         }
-        .card(padding: 11)
+        .card(padding: 10)
     }
 }
 
 struct TileGrid<Content: View>: View {
+    var columns = 2                     // 3 when the labels are short (they share the width with the icon)
     @ViewBuilder let content: Content
     var body: some View {
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) { content }
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: columns), spacing: 8) { content }
     }
 }
 
@@ -679,10 +682,10 @@ private struct GPUPanel: View {
             let top = min(chartCeiling(stats.gpuHistory, floor: 0.2), 1)
             HeroCard(title: L("Uso de la gráfica"), value: percent(gpu), detail: historySpan(), tint: Theme.gpu, chip: loadChip(gpu), note: peakNote(stats.gpuHistory),
                      series: [(stats.gpuHistory, Theme.gpu)], range: 0...top, rangeNote: L("máx. %@", percent(top)))
-            TileGrid {
-                Tile(icon: "paintbrush", value: percent(g.renderer), caption: L("Renderizado"), tint: Theme.gpu)
+            TileGrid(columns: 3) {
+                Tile(icon: "paintbrush", value: percent(g.renderer), caption: L("Render"), tint: Theme.gpu)
                 Tile(icon: "square.grid.2x2", value: percent(g.tiler), caption: L("Tiler"), tint: Theme.gpu)
-                Tile(icon: "memorychip", value: formatBytes(g.memory, memory: true), caption: L("Memoria asignada"), tint: .secondary)
+                Tile(icon: "memorychip", value: formatBytes(g.memory, memory: true), caption: L("Memoria"), tint: .secondary)
             }
         }
     }
