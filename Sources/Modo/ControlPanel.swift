@@ -606,6 +606,7 @@ private struct WidgetsPane: View {
         case .disk: Theme.disk
         case .network: Theme.accent
         case .power: Theme.power
+        case .claude: Theme.claude
         case .modes: Theme.accent
         }
     }

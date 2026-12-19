@@ -91,6 +91,7 @@ enum Snapshot {
         demo.netDown = 1_400_000; demo.netUp = 32_000
         if demo.cpu == nil { demo.cpu = 0.18 }
         demo.cpuTemp = 54     // sample average temperature (the real Mac's depends on the moment)
+        demo.claudeSession = 0.13; demo.claudeWeek = 0.14
         let strip = HStack(spacing: 0) {
             ForEach(WidgetKind.allCases.filter { $0 != .modes }) { kind in
                 if let img = widgetMenuBarImage(kind, reading: demo, compact: false, padding: 8) {
@@ -204,6 +205,17 @@ enum Snapshot {
             print("MOVE modo nuevo va al final:", withNew.last == "zznuevo")
             await shot("24-modos-orden", PanelView(store: store, stats: stats, state: { let s = PanelState(); s.section = .modos; return s }()).frame(width: 1120, height: 560), wait: 1.2)
             if let old { UserDefaults.standard.set(old, forKey: key) } else { UserDefaults.standard.removeObject(forKey: key) }
+            fflush(stdout); NSApp.terminate(nil); return
+        }
+        // MODO_SNAPSHOT_CLAUDE=1 → the Claude usage widget (sample figures; =empty shows the not-connected panel)
+        if let mode = ProcessInfo.processInfo.environment["MODO_SNAPSHOT_CLAUDE"] {
+            if mode != "empty" { stats.seedDemoClaude() }
+            await shot("26-claude", WidgetPopoverView(kind: .claude, store: store, stats: stats), wait: 1.2)
+            if mode != "empty", let img = widgetMenuBarImage(.claude, reading: stats.reading, compact: false, padding: 8) {
+                let strip = HStack(spacing: 0) { Image(nsImage: img).renderingMode(.template).foregroundStyle(.white) }.padding(10).background(Color(white: 0.12))
+                let r = ImageRenderer(content: strip); r.scale = 4
+                if let tiff = r.nsImage?.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff), let png = rep.representation(using: .png, properties: [:]) { try? png.write(to: URL(fileURLWithPath: "\(dir)/26-claude-barra.png")) }
+            }
             fflush(stdout); NSApp.terminate(nil); return
         }
         // MODO_SNAPSHOT_ICONS=1 → the icon picker (the icons are restored afterwards)

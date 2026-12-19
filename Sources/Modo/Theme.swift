@@ -19,6 +19,7 @@ enum Theme {
     static let disk = Color(red: 0.33, green: 0.60, blue: 0.66)   // verde azulado
     static let temp = Color(red: 0.80, green: 0.54, blue: 0.42)   // arcilla
     static let power = Color(red: 0.78, green: 0.65, blue: 0.34)  // ochre (energy)
+    static let claude = Color(red: 0.85, green: 0.47, blue: 0.34) // Claude's terracotta
     static let good = Color(red: 0.40, green: 0.64, blue: 0.50)   // bien / activo
     static let warn = Color(red: 0.84, green: 0.67, blue: 0.38)   // warning
     static let bad  = Color(red: 0.78, green: 0.43, blue: 0.43)   // problema / destructivo

@@ -29,6 +29,7 @@ struct WidgetPopoverView: View {
             case .temp:  TempPanel(stats: stats)
             case .network: NetworkPanel(stats: stats)
             case .power: PowerPanel(stats: stats)
+            case .claude: ClaudePanel(stats: stats)
             }
         }
         .tint(Theme.accent)
@@ -68,6 +69,99 @@ func peakNote(_ values: [Double]) -> String? { values.count > 3 ? L("pico ") + p
 func historySpan() -> String {
     let seconds = 60 * AppSettings.shared.statsInterval
     return seconds < 90 ? L("Último minuto") : L("Últimos %@ minutos", Int((seconds / 60).rounded()))
+}
+
+// MARK: - Claude
+
+/// How much of Claude's limits are used: the 5-hour session and the week. The data comes from a status line that Modo
+/// adds to Claude Code (it only copies the numbers Claude Code already shows; no network, no credentials).
+private struct ClaudePanel: View {
+    let stats: StatsStore
+    @State private var link: ClaudeUsage.Link = .unknown
+    @State private var busy = false
+    @State private var failed = false
+
+    private func when(_ date: Date) -> String { date.formatted(.dateTime.weekday(.abbreviated).hour().minute()) }
+
+    private func usageCard(_ title: String, _ window: ClaudeUsage.Window) -> some View {
+        let fraction = window.shown / 100
+        let color = Theme.level(fraction, base: Theme.claude)
+        return VStack(alignment: .leading, spacing: 8) {
+            Text(title.uppercased()).font(.system(size: 10.5, weight: .semibold)).tracking(0.8).foregroundStyle(.secondary)
+            Text("\(Int(window.shown.rounded()))%").font(.system(size: 40, weight: .medium, design: .rounded)).monospacedDigit().foregroundStyle(color)
+            GeometryReader { g in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color.primary.opacity(0.1))
+                    Capsule().fill(color).frame(width: max(g.size.width * fraction, fraction > 0 ? 6 : 0))
+                }
+            }.frame(height: 7)
+            Text(window.expired ? L("Se reinició; empieza de cero.") : L("Se reinicia en %@ (%@)", ClaudeUsage.remaining(window.resetsAt.timeIntervalSinceNow), when(window.resetsAt)))
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .solidCard(radius: 16, wash: color.opacity(0.08))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(color.opacity(0.22), lineWidth: 1))
+    }
+
+    private func connect() {
+        busy = true; failed = false
+        Task {
+            let result = await runScript(path: ModoPaths.script, args: ["claude-usage", "on"])
+            failed = result.status != 0
+            link = ClaudeUsage.link()
+            busy = false
+        }
+    }
+
+    private func disconnect() {
+        Task {
+            _ = await runScript(path: ModoPaths.script, args: ["claude-usage", "off"])
+            link = ClaudeUsage.link()
+            stats.refresh()
+        }
+    }
+
+    var body: some View {
+        let usage = stats.claude
+        PanelShell(title: "Claude", icon: "sparkle", tint: Theme.claude) {
+            if usage.hasData {
+                if let s = usage.session { usageCard(L("Sesión actual"), s) }
+                if let w = usage.week { usageCard(L("Límite semanal"), w) }
+                HStack(spacing: 8) {
+                    if let updated = usage.updated {
+                        Text(L("Actualizado %@", updated.formatted(.relative(presentation: .named, unitsStyle: .abbreviated)))).font(.caption).foregroundStyle(.tertiary)
+                    }
+                    Spacer()
+                    if link == .connected { Button(L("Desconectar")) { disconnect() }.buttonStyle(.plain).font(.caption).foregroundStyle(.secondary) }
+                }
+                Text(L("Los números se renuevan mientras usas Claude Code.")).font(.caption2).foregroundStyle(.tertiary)
+            } else {
+                VStack(alignment: .leading, spacing: 10) {
+                    Image(systemName: "sparkle").font(.system(size: 22)).foregroundStyle(Theme.claude)
+                    switch link {
+                    case .connected:
+                        Text(L("Esperando datos de Claude Code")).font(.callout.weight(.semibold))
+                        Text(L("Aparecen cuando Claude responde en una sesión de Claude Code. Solo hay datos con una suscripción Pro, Max o Ultra."))
+                            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    case .otherStatusLine:
+                        Text(L("Ya tienes otra línea de estado")).font(.callout.weight(.semibold))
+                        Text(L("Claude Code ya usa una línea de estado tuya y Modo no la cambia."))
+                            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    default:
+                        Text(L("Mira tu límite de Claude aquí")).font(.callout.weight(.semibold))
+                        Text(L("Modo añade una línea de estado a Claude Code que guarda los porcentajes de tu sesión y de tu semana, y los muestra en la barra. Solo copia los números que Claude Code ya tiene: no usa internet ni tus credenciales."))
+                            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        Button { connect() } label: { Label(L("Conectar con Claude Code"), systemImage: "link") }
+                            .buttonStyle(PrimaryButtonStyle()).disabled(busy)
+                        if failed { Label(L("No pude cambiar la configuración de Claude Code."), systemImage: "exclamationmark.triangle.fill").font(.caption).foregroundStyle(Theme.bad) }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading).card()
+            }
+        }
+        .task { link = ClaudeUsage.link() }
+    }
 }
 
 // MARK: - Piezas

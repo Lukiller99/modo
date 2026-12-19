@@ -1,6 +1,6 @@
 #!/bin/zsh
 # modo — switches the Mac between "modes" (mail, games, dev...) closing what isn't needed and opening what is.
-# Usage: modo list | modo status | modo show <profile> | modo <profile> [--dry-run] [--hard] | modo stop (stops and reopens your apps) | modo restore
+# Usage: modo list | modo status | modo show <profile> | modo <profile> [--dry-run] [--hard] | modo stop (stops and reopens your apps) | modo restore | modo claude-usage on|off|status
 #       modo services [--plain] | modo services on|off <service>   (launchd services: e.g. the GitHub Actions runner)
 # A profile can declare SERVICES_ON=(...) and SERVICES_OFF=(...) with launchd labels: entering the mode switches them on / off.
 #   --dry-run  only shows what it would do, touching nothing
@@ -285,6 +285,46 @@ case "${1:-}" in
     else echo "$(t "No hay ningún modo activo.")"; fi
     restore_services; restore_apps ;;
   restore) restore_services; restore_apps ;;
+  claude-usage)   # shows Claude's usage limits in Modo: it adds a status line to Claude Code that saves them (on | off | status)
+    SETTINGS="$HOME/.claude/settings.json"; HELPER="$DATA/claude-statusline.sh"
+    # Edits only the "statusLine" key of Claude Code's settings (everything else is left as it is, in the same order)
+    claude_settings() {   # $1 = on | off | status → prints: connected | disconnected | ours | other | none
+      osascript -l JavaScript -e '
+        function run(argv) {
+          ObjC.import("Foundation");
+          var action = argv[0], file = argv[1], cmd = argv[2];
+          var obj = {};
+          if ($.NSFileManager.defaultManager.fileExistsAtPath(file)) {
+            var text = $.NSString.stringWithContentsOfFileEncodingError(file, $.NSUTF8StringEncoding, null).js;
+            if (text.trim().length) obj = JSON.parse(text);
+          }
+          var cur = obj.statusLine;
+          var ours = !!cur && typeof cur.command === "string" && cur.command.indexOf("claude-statusline.sh") >= 0;
+          if (action === "status") return cur ? (ours ? "ours" : "other") : "none";
+          if (action === "on") { if (cur && !ours) return "other"; obj.statusLine = { type: "command", command: cmd }; }
+          else { if (!ours) return cur ? "other" : "none"; delete obj.statusLine; }
+          $.NSString.alloc.initWithUTF8String(JSON.stringify(obj, null, 2) + "\n").writeToFileAtomicallyEncodingError(file, true, $.NSUTF8StringEncoding, null);
+          return action === "on" ? "connected" : "disconnected";
+        }' -- "$1" "$SETTINGS" "\"$HELPER\"" 2>/dev/null
+    }
+    case "${2:-status}" in
+      on)
+        mkdir -p "$DATA" "${SETTINGS:h}"
+        cp "$ROOT/lib/claude-statusline.sh" "$HELPER" && chmod +x "$HELPER"
+        [[ -f "$SETTINGS" && ! -f "$SETTINGS.modo-backup" ]] && cp "$SETTINGS" "$SETTINGS.modo-backup"   # a copy of how it was, once
+        case "$(claude_settings on)" in
+          connected) echo "${c_grn}✔ $(t "Conectado con Claude Code")${c_off}" ;;
+          other) echo "${c_red}$(t "Ya tienes otra línea de estado en Claude Code; no la toco.")${c_off}"; exit 2 ;;
+          *) echo "${c_red}$(t "No pude cambiar la configuración de Claude Code.")${c_off}"; exit 1 ;;
+        esac ;;
+      off)
+        case "$(claude_settings off)" in
+          disconnected) rm -f "$HELPER" "$DATA/claude-usage.json"; echo "$(t "Desconectado de Claude Code.")" ;;
+          none) echo "$(t "No estaba conectado.")" ;;
+          *) echo "$(t "La línea de estado de Claude Code no es la de Modo; no la toco.")" ;;
+        esac ;;
+      *) claude_settings status ;;
+    esac ;;
   autostart)   # opens the Modo app at login (local.modo.autostart LaunchAgent)
     AGENT="$HOME/Library/LaunchAgents/local.modo.autostart.plist"; APP="$ROOT/ModoApp/Modo.app"; [[ "$ROOT" == *.app/* ]] && APP="${ROOT%%.app/*}.app"   # inside Modo.app, the app itself
     case "${2:-status}" in

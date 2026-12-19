@@ -34,7 +34,7 @@ Quiet while you work, cool while you play. Instead of a "cooler, louder" switch,
 
 ## 📊 Your Mac's pulse, always in the menu bar
 
-CPU, memory, graphics, disk, network speed, temperature and power draw, each one a tiny widget with its own panel when you click it. Turn on only what you want, put them in any order and **make them yours**: colors, fonts, sizes and spacing, one style for all or one per widget.
+CPU, memory, graphics, disk, network speed, temperature and power draw, each one a tiny widget with its own panel when you click it. There is one for **your Claude limits** too: how much of your 5-hour session and your week you have used, right in the menu bar (it only copies the numbers Claude Code already has, with no internet and no credentials). Turn on only what you want, put them in any order and **make them yours**: colors, fonts, sizes and spacing, one style for all or one per widget.
 
 ![Menu bar styles](docs/screenshots/en/menubar-styles.png)
 

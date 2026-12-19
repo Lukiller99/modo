@@ -8,7 +8,7 @@ import SwiftUI
 
 /// Each widget has its own icon in the menu bar and its panel. They can be turned on, removed and reordered.
 enum WidgetKind: String, CaseIterable, Identifiable {
-    case temp, gpu, cpu, ram, disk, network, power, modes
+    case temp, gpu, cpu, ram, disk, network, power, claude, modes
     var id: String { rawValue }
 
     var title: String {
@@ -20,6 +20,7 @@ enum WidgetKind: String, CaseIterable, Identifiable {
         case .disk: L("Disco")
         case .network: L("Red")
         case .power: L("Consumo")
+        case .claude: "Claude"
         case .modes: L("Modos")
         }
     }
@@ -32,6 +33,7 @@ enum WidgetKind: String, CaseIterable, Identifiable {
         case .disk: L("Espacio, lectura y escritura. Aquí está «Limpiar disco».")
         case .network: L("Velocidad de bajada y subida, y lo que llevas en esta sesión.")
         case .power: L("Vatios que gasta el Mac, historial y energía acumulada.")
+        case .claude: L("Cuánto llevas de tu límite de Claude: la sesión de 5 horas y la semana.")
         case .modes: L("Cambiar de modo (Game, Code, Normal…).")
         }
     }
@@ -44,10 +46,11 @@ enum WidgetKind: String, CaseIterable, Identifiable {
         case .disk: "internaldrive"
         case .network: "arrow.up.arrow.down"
         case .power: "powerplug.fill"
+        case .claude: "sparkle"
         case .modes: "bolt.fill"
         }
     }
-    static let defaultOrder: [WidgetKind] = [.temp, .gpu, .cpu, .ram, .disk, .network, .power, .modes]   // from left to right
+    static let defaultOrder: [WidgetKind] = [.temp, .gpu, .cpu, .ram, .disk, .network, .power, .claude, .modes]   // from left to right
 }
 
 struct ProcessRow: Identifiable, Equatable {
@@ -97,6 +100,8 @@ final class StatsStore {
         var power: Double?      // watts, total system consumption
         var netDown: Double?    // bytes/s
         var netUp: Double?
+        var claudeSession: Double?   // 0…1: the 5-hour limit used
+        var claudeWeek: Double?      // 0…1: the weekly limit used
     }
 
     static let historyLength = 60
@@ -123,6 +128,7 @@ final class StatsStore {
     private(set) var powerHistory: [Double] = []
     private(set) var tempHistory: [Double] = []          // average chip temperature, °C
     private(set) var fanHistory: [Double] = []           // first fan, RPM
+    private(set) var claude = ClaudeUsage()              // Claude's usage limits (from the file Claude Code's status line writes)
     let breakdown = DiskBreakdown()
     @ObservationIgnored private var tempBusy = false          // a temperature reading is in progress
     private(set) var powerAvg = 0.0          // watts, since Modo was opened
@@ -148,7 +154,7 @@ final class StatsStore {
 
     init() {
         let d = UserDefaults.standard
-        if let raw = d.array(forKey: "widgets.enabled") as? [String] { enabled = Set(raw.compactMap(WidgetKind.init(rawValue:))) } else { enabled = Set(WidgetKind.allCases) }
+        if let raw = d.array(forKey: "widgets.enabled") as? [String] { enabled = Set(raw.compactMap(WidgetKind.init(rawValue:))) } else { enabled = Set(WidgetKind.allCases.filter { $0 != .claude }) }      // Claude's usage is off until the user asks for it
         var saved = (d.array(forKey: "widgets.order") as? [String] ?? []).compactMap(WidgetKind.init(rawValue:))
         for kind in WidgetKind.defaultOrder where !saved.contains(kind) {
             // The new Network widget goes next to Disk; the others, at the end
@@ -206,6 +212,11 @@ final class StatsStore {
         if wants(.disk) { r.ssd = readDisk() }
         if wants(.temp) || wants(.cpu) || wants(.disk) || FanProfiles.shared.active == .curva { readTemperatures(&r) }
         if wants(.power) { readPower(&r) }
+        if wants(.claude) {
+            let usage = ClaudeUsage.read()
+            if usage != claude { claude = usage }
+            r.claudeSession = usage.session.map { $0.shown / 100 }; r.claudeWeek = usage.week.map { $0.shown / 100 }
+        }
         if wants(.network) { readNetwork(); r.netDown = net.downRate; r.netUp = net.upRate } else { lastNet = [:]; lastNetAt = nil }
         if r != reading { reading = r }
         if let v = r.cpu { push(&cpuHistory, v) }
@@ -240,6 +251,14 @@ final class StatsStore {
     /// Only for the README screenshots: a calm, coherent sample scene. Fills a minute of history with smooth
     /// curves and puts on the cards the same figures those curves end at (the real Mac may be under load
     /// right when the screenshot is taken, and the lines would come out flat). It touches nothing on the Mac and isn't saved.
+    /// Only for screenshots: sample Claude usage (the real one depends on the moment)
+    func seedDemoClaude() {
+        let now = Date()
+        claude = ClaudeUsage(session: .init(percent: 13, resetsAt: now.addingTimeInterval(4 * 3600 + 41 * 60)),
+                             week: .init(percent: 14, resetsAt: now.addingTimeInterval(6 * 86400 + 3600)), updated: now.addingTimeInterval(-90))
+        var r = reading; r.claudeSession = 0.13; r.claudeWeek = 0.14; reading = r
+    }
+
     func seedDemoHistory(spike: Bool = false) {
         let n = Self.historyLength
         func wave(_ end: Double, amp: Double, phase: Double, spiky: Bool = false, range: ClosedRange<Double>) -> [Double] {
@@ -665,6 +684,7 @@ struct WidgetBarView: View {
         case .ram: reading.ram ?? 0
         case .disk: reading.ssd ?? 0
         case .power: min((reading.power ?? 0) / 60, 1)
+        case .claude: reading.claudeSession ?? 0
         case .temp: min(((reading.cpuTemp ?? reading.coreTemp) ?? 0) / 100, 1)
         default: 0
         }
@@ -677,6 +697,7 @@ struct WidgetBarView: View {
         case .disk: Theme.disk
         case .power: Theme.power
         case .temp: Theme.temp
+        case .claude: Theme.claude
         case .network: Theme.accent
         default: Theme.accent
         }
@@ -701,6 +722,7 @@ struct WidgetBarView: View {
         case .ram: pct(reading.ram)
         case .disk: pct(reading.ssd)
         case .power: reading.power.map { String(format: "%.1f W", $0) } ?? "—"
+        case .claude: "\(pct(reading.claudeSession)) · \(pct(reading.claudeWeek))"      // session · week
         case .temp: deg(reading.cpuTemp ?? reading.coreTemp)      // the chip average, the same "Chip (average)" as the panel
         default: ""
         }
