@@ -823,8 +823,9 @@ private struct WidgetBarPreview: View {
                             if kind == .modes {
                                 ZigzagShape().stroke(.white, style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round)).frame(width: 14, height: 16).padding(.horizontal, 8)
                             } else {
-                                let bar = WidgetBarView(kind: kind, reading: stats.reading, compact: settings.statsStyle == .compacto, padding: settings.statsSpacing.padding, look: settings.widgetLook)
-                                if settings.widgetLook.usesTemplate(kind) { bar.colorInvert() } else { bar }
+                                // a template widget is drawn by macOS in the bar's color: on the preview's dark plate that is white
+                                WidgetBarView(kind: kind, reading: stats.reading, compact: settings.statsStyle == .compacto, padding: settings.statsSpacing.padding, look: settings.widgetLook,
+                                              ink: settings.widgetLook.usesTemplate(kind) ? .white : nil)
                             }
                         }
                     }

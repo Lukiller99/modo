@@ -57,7 +57,9 @@ enum Snapshot {
             if let rep {
                 rep.size = host.bounds.size          // with scale 2: twice the pixels for the same size
                 host.cacheDisplay(in: host.bounds, to: rep)
-                if let png = rep.representation(using: .png, properties: [:]) { try? png.write(to: URL(fileURLWithPath: "\(dir)/\(name).png")) }
+                // The window renders in a linear working color space; saved as is, viewers that ignore the profile show it near black. Standard sRGB looks the same everywhere.
+                let srgb = rep.converting(to: .sRGB, renderingIntent: .default) ?? rep
+                if let png = srgb.representation(using: .png, properties: [:]) { try? png.write(to: URL(fileURLWithPath: "\(dir)/\(name).png")) }
             }
             window.orderOut(nil)
         }
@@ -139,6 +141,7 @@ enum Snapshot {
             // MODO_SNAPSHOT_BAR=docs → also the README's Widgets and Appearance panels (with the sample bar in view)
             if bar == "docs" {
                 for _ in 0..<3 { stats.refresh(); try? await Task.sleep(for: .milliseconds(800)) }
+                stats.seedDemoClaude()          // invented Claude numbers in the sample bar, not the real account's
                 await shot("8-panel-widgets", PanelView(store: store, stats: stats, state: { let s = PanelState(); s.section = .widgets; return s }()).frame(width: 1120, height: 640), wait: 1.5)
                 await shot("10-panel-apariencia", PanelView(store: store, stats: stats, state: { let s = PanelState(); s.section = .apariencia; return s }()).frame(width: 1120, height: 960), wait: 1.5)
                 fflush(stdout); NSApp.terminate(nil)

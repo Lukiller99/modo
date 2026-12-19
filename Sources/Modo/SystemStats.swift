@@ -687,6 +687,7 @@ struct WidgetBarView: View {
     var compact = false
     var padding: CGFloat = 8
     var look = WidgetLook()
+    var ink: Color? = nil       // draws the text in this color (the Settings preview puts white on its dark plate, without inverting colors)
 
     private func pct(_ v: Double?) -> String { v.map { "\(Int(($0 * 100).rounded()))%" } ?? "—" }
     private func deg(_ v: Double?) -> String { v.map { "\(Int($0.rounded()))°" } ?? "—" }
@@ -723,6 +724,7 @@ struct WidgetBarView: View {
     }
     /// Automatic = "template" image (macOS draws it in the bar's color); the others, their own color
     private var textColor: Color {
+        if let ink { return ink }
         if let own = look.tint(kind).color { return own }
         return switch look.color {
         case .automatico: .black
