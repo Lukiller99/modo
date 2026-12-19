@@ -34,7 +34,9 @@ Quiet while you work, cool while you play. Instead of a "cooler, louder" switch,
 
 ## 📊 Your Mac's pulse, always in the menu bar
 
-CPU, memory, graphics, disk, network speed, temperature and power draw, each one a tiny widget with its own panel when you click it. There is one for **your Claude limits** too: how much of your 5-hour session and your week you have used, right in the menu bar. You sign in to Claude in a window of Modo (you type the password, Modo never sees it), or you let it copy the numbers Claude Code already has. Turn on only what you want, put them in any order and **make them yours**: colors, fonts, sizes and spacing, one style for all or one per widget.
+CPU, memory, graphics, disk, network speed, temperature and power draw, each one a tiny widget with its own panel when you click it. There is one for **your Claude limits** too: how much of your 5-hour session and your week you have used, right in the menu bar as `5h 38%` / `7d 17%`. Its panel tells you if you are going fast ("limit in 1 h 17 min") or at a normal pace, marks on each bar how much of the period has already passed, draws how the session has climbed, and can notify you at 80% and 95%. You sign in to Claude in a window of Modo (you type the password, Modo never sees it), or you let it copy the numbers Claude Code already has. Turn on only what you want, put them in any order and **make them yours**: colors, fonts, sizes and spacing, one style for all or one per widget.
+
+<p align="center"><img src="docs/screenshots/en/claude-widget.png" alt="The Claude limits panel" width="340"></p>
 
 ![Menu bar styles](docs/screenshots/en/menubar-styles.png)
 
@@ -52,7 +54,7 @@ Don't feel like setting everything up by hand? Tell Modo what you need, *"a mode
 |---|---|
 | ![Assistant: request and ideas](docs/screenshots/en/assistant-ideas.png) | ![Draft prepared by the assistant](docs/screenshots/en/assistant-draft.png) |
 
-The assistant only **proposes**: nothing is saved or applied until you press **Save**. It works with your **Claude** or **ChatGPT** subscription, with your own API key, or with a **local model** where nothing leaves your Mac.
+The assistant only **proposes**: nothing is saved or applied until you press **Save**. It works with your **Claude** or **ChatGPT** subscription (you can sign in or out of them from Modo's settings), with your own API key, or with a **local model** where nothing leaves your Mac.
 
 ## 🧹 And a few more things you'll like
 
