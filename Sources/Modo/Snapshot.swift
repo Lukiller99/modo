@@ -66,6 +66,12 @@ enum Snapshot {
         stats.refresh()
         PermissionsModel.shared.refresh()
         try? await Task.sleep(for: .seconds(1))
+        // MODO_SNAPSHOT_PIXELS=1 → the disk panel while it is still working out where the space goes (the pixel loader), at three moments
+        if ProcessInfo.processInfo.environment["MODO_SNAPSHOT_PIXELS"] != nil {
+            for i in 1...3 { await shot("pixeles-\(i)", WidgetPopoverView(kind: .disk, store: store, stats: stats), wait: i == 1 ? 0.35 : 0.37, scale: 2) }
+            fflush(stdout); NSApp.terminate(nil)
+            return
+        }
         // MODO_SNAPSHOT_FAN=1 → only the temperature panel with the fan curve in view (doesn't touch the fan or save anything)
         if ProcessInfo.processInfo.environment["MODO_SNAPSHOT_FAN"] != nil {
             FanProfiles.shared.previewForSnapshot()

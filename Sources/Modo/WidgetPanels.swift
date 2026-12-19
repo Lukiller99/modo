@@ -709,12 +709,12 @@ private struct DiskPanel: View {
         let parts = b.parts(total: total, free: free)
         VStack(alignment: .leading, spacing: 6) {
             if parts.isEmpty {
-                HStack(spacing: 8) { ProgressView().controlSize(.small); Text(L("Calculando en qué se va el espacio…")).font(.callout).foregroundStyle(.secondary) }.card()
+                HStack(spacing: 10) { PixelLoader(); Text(L("Calculando en qué se va el espacio…")).font(.callout).foregroundStyle(.secondary) }.card()
             } else {
                 SegmentBar(parts: parts, total: total, memory: false)
             }
             HStack(spacing: 6) {
-                if b.scanning && !parts.isEmpty { ProgressView().controlSize(.mini); Text(L("Calculando…")).font(.caption).foregroundStyle(.secondary) }
+                if b.scanning && !parts.isEmpty { PixelLoader(columns: 4, rows: 2, size: 3, spacing: 1); Text(L("Calculando…")).font(.caption).foregroundStyle(.secondary) }
                 else if b.scannedAt != nil { Button(L("Recalcular")) { b.scanIfNeeded(force: true) }.buttonStyle(.plain).font(.caption).foregroundStyle(Theme.accent) }
                 Spacer()
             }
