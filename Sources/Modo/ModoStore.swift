@@ -34,6 +34,7 @@ final class ModoStore {
         var freeOllama = false         // unload Ollama's models when entering (frees memory)
         var error: String?
         var note: String?              // what the assistant decided (shown above the editor)
+        var icon: String?              // icon the user picked (nil = automatic); saved apart, by mode name
     }
 
     /// A disk cleaning category (regenerated on its own, except the Trash)
@@ -97,7 +98,7 @@ final class ModoStore {
 
     func load() async {
         let result = await runScript(path: scriptPath, args: ["list", "--plain"])
-        profiles = Self.parseProfiles(result.lines)
+        profiles = Self.sortedBySavedOrder(Self.parseProfiles(result.lines))
         hasHiddenDefaults = !(await runScript(path: scriptPath, args: ["hidden"])).lines.filter { !$0.isEmpty }.isEmpty
         readCurrent()
     }
@@ -206,6 +207,36 @@ final class ModoStore {
     // MARK: - Reading the script's output
 
     /// `modo list --plain`: one line per profile, "name<TAB>description<TAB>default|custom"
+    // MARK: - Order of the modes (chosen by the user; saved in UserDefaults)
+
+    private static let orderKey = "modes.order"
+
+    /// Profiles in the order the user chose. New ones (not in the saved list yet) go at the end, in the engine's order.
+    static func sortedBySavedOrder(_ all: [Profile]) -> [Profile] {
+        let saved = UserDefaults.standard.stringArray(forKey: orderKey) ?? []
+        let rank = Dictionary(saved.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
+        return all.enumerated().sorted { a, b in
+            let ra = rank[a.element.id] ?? Int.max, rb = rank[b.element.id] ?? Int.max
+            return ra != rb ? ra < rb : a.offset < b.offset
+        }.map(\.element)
+    }
+
+    private func saveOrder() { UserDefaults.standard.set(profiles.map(\.id), forKey: Self.orderKey) }
+
+    /// One place up (-1) or down (+1).
+    func moveProfile(_ id: String, by step: Int) {
+        guard let i = profiles.firstIndex(where: { $0.id == id }), profiles.indices.contains(i + step) else { return }
+        profiles.swapAt(i, i + step)
+        saveOrder()
+    }
+
+    /// Drag and drop: the mode takes the place of the one it is dropped on (before it when coming from below, after it when coming from above).
+    func moveProfile(_ id: String, onto target: String) {
+        guard id != target, let from = profiles.firstIndex(where: { $0.id == id }), let to = profiles.firstIndex(where: { $0.id == target }) else { return }
+        profiles.move(fromOffsets: IndexSet(integer: from), toOffset: to > from ? to + 1 : to)
+        saveOrder()
+    }
+
     static func parseProfiles(_ lines: [String]) -> [Profile] {
         let all = lines.compactMap { line -> Profile? in
             let parts = line.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
@@ -268,6 +299,7 @@ final class ModoStore {
         d.muteSound = fields["MUTE"] == "1"
         d.runOnStart = fields["RUN_START"] ?? ""
         d.runOnLeave = fields["RUN_LEAVE"] ?? ""
+        d.icon = ModeIcons.shared.overrides[profile.id]     // a duplicate starts with the icon of the original
         draft = d
         await loadServices()
     }
@@ -282,7 +314,8 @@ final class ModoStore {
         do {
             try FileManager.default.createDirectory(at: customDirectory, withIntermediateDirectories: true)
             try Self.render(d, id: id).write(to: customDirectory.appending(path: "\(id).zsh"), atomically: true, encoding: .utf8)
-            if let old = d.originalID, old != id { try? FileManager.default.removeItem(at: customDirectory.appending(path: "\(old).zsh")) }
+            if let old = d.originalID, old != id { try? FileManager.default.removeItem(at: customDirectory.appending(path: "\(old).zsh")); ModeIcons.shared.remove(old) }
+            ModeIcons.shared.set(d.icon, for: id)
             draft = nil
             await load()
         } catch { d.error = L("No pude guardar: %@", error.localizedDescription); draft = d }
@@ -292,6 +325,7 @@ final class ModoStore {
     func restoreOriginal() async {
         guard let d = draft, let old = d.originalID else { draft = nil; return }
         try? FileManager.default.removeItem(at: customDirectory.appending(path: "\(old).zsh"))
+        ModeIcons.shared.remove(old)
         draft = nil
         await load()
     }
@@ -305,6 +339,7 @@ final class ModoStore {
         } else if let own = d.originalID {
             try? FileManager.default.removeItem(at: customDirectory.appending(path: "\(own).zsh"))
         }
+        if let gone = d.defaultID ?? d.originalID { ModeIcons.shared.remove(gone) }
         draft = nil
         await load()
     }

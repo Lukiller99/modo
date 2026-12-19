@@ -34,7 +34,8 @@ struct ModeStyle {
     let icon: String
     let tint: Color
 
-    static func of(_ id: String) -> ModeStyle {
+    /// What the mode looks like without the user's choice (by its name)
+    static func automatic(_ id: String) -> ModeStyle {
         switch id.lowercased() {
         case "gamemode", "game":      ModeStyle(icon: "gamecontroller.fill", tint: Color(red: 0.74, green: 0.46, blue: 0.54))
         case "codemode", "code":      ModeStyle(icon: "chevron.left.forwardslash.chevron.right", tint: Theme.cpu)
@@ -44,12 +45,54 @@ struct ModeStyle {
         }
     }
 
+    /// The icon the user picked for the mode (if any) over the automatic look
+    @MainActor static func of(_ id: String) -> ModeStyle {
+        let base = automatic(id)
+        guard let chosen = ModeIcons.shared.overrides[id] else { return base }
+        return ModeStyle(icon: chosen, tint: base.tint)
+    }
+
     /// «gamemode» → «Game mode»
     static func pretty(_ id: String) -> String {
         let lower = id.lowercased()
         if lower.hasSuffix("mode"), lower.count > 4 { return String(id.dropLast(4)).capitalized + " mode" }
         return id.capitalized
     }
+}
+
+/// Icons the user picked for their modes (saved in UserDefaults by mode name). Observable, so lists update at once.
+@MainActor
+@Observable
+final class ModeIcons {
+    static let shared = ModeIcons()
+    private(set) var overrides: [String: String]
+    private static let key = "modes.icons"
+
+    private init() { overrides = UserDefaults.standard.dictionary(forKey: Self.key) as? [String: String] ?? [:] }
+
+    /// Icons offered in the picker (SF Symbols). Any that this macOS doesn't have is left out.
+    static let catalog: [String] = [
+        "square.stack.3d.up.fill", "house.fill", "briefcase.fill", "laptopcomputer", "desktopcomputer", "keyboard.fill",
+        "chevron.left.forwardslash.chevron.right", "terminal.fill", "hammer.fill", "wrench.and.screwdriver.fill", "cpu.fill", "server.rack",
+        "gamecontroller.fill", "film.fill", "play.rectangle.fill", "tv.fill", "video.fill", "camera.fill",
+        "photo.fill", "paintbrush.fill", "paintpalette.fill", "pencil.and.outline", "music.note", "headphones",
+        "mic.fill", "theatermasks.fill", "book.fill", "graduationcap.fill", "brain.head.profile", "lightbulb.fill",
+        "chart.line.uptrend.xyaxis", "creditcard.fill", "cart.fill", "bag.fill", "envelope.fill", "message.fill",
+        "phone.fill", "globe", "network", "calendar", "clock.fill", "timer",
+        "bell.fill", "lock.fill", "shield.fill", "eye.fill", "gearshape.fill", "puzzlepiece.fill",
+        "bolt.fill", "flame.fill", "leaf.fill", "moon.fill", "sun.max.fill", "cloud.fill",
+        "snowflake", "drop.fill", "wind", "heart.fill", "star.fill", "sparkles",
+        "wand.and.stars", "paperplane.fill", "airplane", "car.fill", "bicycle", "figure.run",
+        "dumbbell.fill", "cup.and.saucer.fill", "fork.knife", "gift.fill", "pawprint.fill", "trash.fill",
+    ].filter { NSImage(systemSymbolName: $0, accessibilityDescription: nil) != nil }
+
+    /// nil = go back to the automatic icon
+    func set(_ symbol: String?, for id: String) {
+        if let symbol, symbol != ModeStyle.automatic(id).icon { overrides[id] = symbol } else { overrides[id] = nil }
+        UserDefaults.standard.set(overrides, forKey: Self.key)
+    }
+
+    func remove(_ id: String) { set(nil, for: id) }
 }
 
 // MARK: - Tarjetas

@@ -188,6 +188,35 @@ enum Snapshot {
             store.cancelEditing()
             fflush(stdout); NSApp.terminate(nil); return
         }
+        // MODO_SNAPSHOT_MOVE=1 → tests the order of the modes (the saved order is restored afterwards)
+        if ProcessInfo.processInfo.environment["MODO_SNAPSHOT_MOVE"] != nil {
+            let key = "modes.order", old = UserDefaults.standard.object(forKey: key)
+            let ids = { store.profiles.map(\.id) }
+            let original = ids(); print("MOVE inicio:", original)
+            store.moveProfile(original[0], by: 1); print("MOVE 1 abajo:", ids())
+            store.moveProfile(original[0], by: -1); store.moveProfile(original[0], by: -1); print("MOVE arriba en el borde (sin cambio):", ids() == original)
+            store.moveProfile(original.last!, onto: original[0]); print("MOVE ultimo sobre primero:", ids())
+            store.moveProfile(original[0], onto: original.last!); print("MOVE primero sobre ultimo:", ids())
+            let saved = UserDefaults.standard.stringArray(forKey: key) ?? []
+            let again = ModoStore.sortedBySavedOrder(original.map { ModoStore.Profile(id: $0, desc: "", custom: false) }).map(\.id)
+            print("MOVE guardado igual al orden:", saved == ids(), "| se vuelve a ordenar igual:", again == ids())
+            let withNew = ModoStore.sortedBySavedOrder((original + ["zznuevo"]).map { ModoStore.Profile(id: $0, desc: "", custom: false) }).map(\.id)
+            print("MOVE modo nuevo va al final:", withNew.last == "zznuevo")
+            await shot("24-modos-orden", PanelView(store: store, stats: stats, state: { let s = PanelState(); s.section = .modos; return s }()).frame(width: 1120, height: 560), wait: 1.2)
+            if let old { UserDefaults.standard.set(old, forKey: key) } else { UserDefaults.standard.removeObject(forKey: key) }
+            fflush(stdout); NSApp.terminate(nil); return
+        }
+        // MODO_SNAPSHOT_ICONS=1 → the icon picker (the icons are restored afterwards)
+        if ProcessInfo.processInfo.environment["MODO_SNAPSHOT_ICONS"] != nil {
+            let saved = ModeIcons.shared.overrides
+            if store.profiles.count > 1 { ModeIcons.shared.set("flame.fill", for: store.profiles[1].id) }
+            if let first = store.profiles.first { await store.editProfile(first); store.draft?.icon = "bolt.fill" }
+            print("ICONS catalogo:", ModeIcons.catalog.count, "de 72 pedidos")
+            await shot("25-selector-iconos", PanelView(store: store, stats: stats, state: { let s = PanelState(); s.section = .modos; return s }()).frame(width: 1120, height: 900), wait: 1.2)
+            for id in Array(ModeIcons.shared.overrides.keys) { ModeIcons.shared.remove(id) }
+            for (id, symbol) in saved { ModeIcons.shared.set(symbol, for: id) }
+            fflush(stdout); NSApp.terminate(nil); return
+        }
         // MODO_SNAPSHOT_EDITOR=1 → the editor with several commands (a draft, nothing is saved)
         if ProcessInfo.processInfo.environment["MODO_SNAPSHOT_EDITOR"] != nil {
             var d = ModoStore.Draft(); d.id = "demo"; d.desc = "Modo de prueba"

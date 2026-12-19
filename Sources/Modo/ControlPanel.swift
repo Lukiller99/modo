@@ -495,6 +495,7 @@ private struct AssistantPane: View {
 
 private struct ModesPane: View {
     let store: ModoStore
+    @State private var dropTarget: String?     // mode over which one is being dragged (to draw the drop mark)
 
     private var selectedID: String? { store.draft?.defaultID ?? store.draft?.originalID }
 
@@ -529,6 +530,10 @@ private struct ModesPane: View {
             ScrollView {
                 VStack(spacing: 6) { ForEach(store.profiles) { row($0) } }
             }
+            if store.profiles.count > 1 {
+                Text(L("Arrastra los modos o usa las flechas para ordenarlos."))
+                    .font(.caption2).foregroundStyle(.tertiary).fixedSize(horizontal: false, vertical: true)
+            }
             if store.hasHiddenDefaults {
                 Button { Task { await store.recoverFactoryModes() } } label: { Label(L("Recuperar los de fábrica"), systemImage: "arrow.uturn.backward") }
                     .buttonStyle(SoftButtonStyle(fill: true))
@@ -541,22 +546,44 @@ private struct ModesPane: View {
     private func row(_ profile: ModoStore.Profile) -> some View {
         let style = ModeStyle.of(profile.id)
         let selected = selectedID == profile.id
-        return Button { Task { await store.editProfile(profile) } } label: {
-            HStack(spacing: 10) {
-                IconBadge(symbol: style.icon, tint: style.tint, size: 30)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(ModeStyle.pretty(profile.id)).font(.callout.weight(.semibold))
-                    Text(store.current == profile.id ? L("Activo") : L("Inactivo"))
-                        .font(.caption2).foregroundStyle(store.current == profile.id ? Theme.good : Color.secondary)
+        let first = store.profiles.first?.id == profile.id, last = store.profiles.last?.id == profile.id
+        let targeted = dropTarget == profile.id
+        return HStack(spacing: 4) {
+            Button { Task { await store.editProfile(profile) } } label: {
+                HStack(spacing: 10) {
+                    IconBadge(symbol: style.icon, tint: style.tint, size: 30)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(ModeStyle.pretty(profile.id)).font(.callout.weight(.semibold))
+                        Text(store.current == profile.id ? L("Activo") : L("Inactivo"))
+                            .font(.caption2).foregroundStyle(store.current == profile.id ? Theme.good : Color.secondary)
+                    }
+                    Spacer(minLength: 0)
                 }
-                Spacer(minLength: 0)
+                .contentShape(Rectangle())
             }
-            .padding(8).frame(maxWidth: .infinity, alignment: .leading)
-            .solidCard(radius: 10, wash: selected ? Theme.accent.opacity(0.13) : .clear)
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(selected ? Theme.accent.opacity(0.6) : Color.clear, lineWidth: 1.4))
-            .contentShape(Rectangle())
+            .buttonStyle(.plain)
+            if store.profiles.count > 1 {
+                VStack(spacing: 2) {
+                    Button { withAnimation(.snappy(duration: 0.2)) { store.moveProfile(profile.id, by: -1) } } label: { Image(systemName: "chevron.up").frame(width: 20, height: 14) }
+                        .disabled(first).help(L("Subir"))
+                    Button { withAnimation(.snappy(duration: 0.2)) { store.moveProfile(profile.id, by: 1) } } label: { Image(systemName: "chevron.down").frame(width: 20, height: 14) }
+                        .disabled(last).help(L("Bajar"))
+                }
+                .buttonStyle(.plain).font(.system(size: 10, weight: .bold)).foregroundStyle(.secondary)
+            }
         }
-        .buttonStyle(.plain)
+        .padding(8).frame(maxWidth: .infinity, alignment: .leading)
+        .solidCard(radius: 10, wash: selected ? Theme.accent.opacity(0.13) : .clear)
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(selected ? Theme.accent.opacity(0.6) : Color.clear, lineWidth: 1.4))
+        .overlay(alignment: .top) { if targeted { Capsule().fill(Theme.accent).frame(height: 3).padding(.horizontal, 6).offset(y: -4) } }
+        .draggable(profile.id)
+        .dropDestination(for: String.self) { items, _ in
+            guard let id = items.first else { return false }
+            withAnimation(.snappy(duration: 0.2)) { store.moveProfile(id, onto: profile.id) }
+            return true
+        } isTargeted: { over in
+            if over { dropTarget = profile.id } else if dropTarget == profile.id { dropTarget = nil }
+        }
         .contextMenu {
             if !profile.custom || profile.modifiesDefault { Button(L("Duplicar como modo nuevo"), systemImage: "plus.square.on.square") { Task { await store.editProfile(profile, duplicate: true) } } }
             Button(L("Editar como texto"), systemImage: "doc.text") { store.edit(profile.id) }

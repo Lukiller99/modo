@@ -88,6 +88,7 @@ struct ProfileEditor: View {
                     group(L("General")) {
                         field(L("Nombre"), L("p. ej. diseno"), d.id).disabled(d.wrappedValue.defaultID != nil)
                         field(L("Descripción"), L("Para qué sirve este modo"), d.desc)
+                        iconPicker(d.icon, tint: ModeStyle.automatic(d.wrappedValue.defaultID ?? d.wrappedValue.id).tint, automatic: ModeStyle.automatic(d.wrappedValue.defaultID ?? d.wrappedValue.id).icon)
                     }
                     group(L("Apps"), note: L("Todo lo demás se cierra, menos Finder y Modo.")) {
                         appField(L("Se quedan abiertas"), d.keep)
@@ -137,6 +138,35 @@ struct ProfileEditor: View {
                 content()
                 if let note { Text(note).font(.caption).foregroundStyle(.secondary) }
             }.card()
+        }
+    }
+
+    /// Grid of icons to pick the mode's icon (the first choice, the automatic one, is what the name gives it)
+    private func iconPicker(_ selection: Binding<String?>, tint: Color, automatic: String) -> some View {
+        let current = selection.wrappedValue ?? automatic
+        let symbols = ([automatic] + ModeIcons.catalog.filter { $0 != automatic })
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(L("Icono")).font(.caption).foregroundStyle(.secondary)
+                Spacer()
+                if selection.wrappedValue != nil {
+                    Button(L("Volver al automático")) { selection.wrappedValue = nil }.buttonStyle(.plain).font(.caption).foregroundStyle(Theme.accent)
+                }
+            }
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 36, maximum: 40), spacing: 6)], alignment: .leading, spacing: 6) {
+                ForEach(symbols, id: \.self) { symbol in
+                    let on = current == symbol
+                    Button { selection.wrappedValue = symbol } label: {
+                        Image(systemName: symbol).font(.system(size: 15))
+                            .frame(width: 36, height: 34)
+                            .foregroundStyle(on ? tint : Color.secondary)
+                            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(on ? tint.opacity(0.2) : Color.primary.opacity(0.06)))
+                            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(on ? tint.opacity(0.7) : Color.clear, lineWidth: 1.3))
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
         }
     }
 
