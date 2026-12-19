@@ -128,7 +128,8 @@ final class StatsStore {
     private(set) var powerHistory: [Double] = []
     private(set) var tempHistory: [Double] = []          // average chip temperature, °C
     private(set) var fanHistory: [Double] = []           // first fan, RPM
-    private(set) var claude = ClaudeUsage()              // Claude's usage limits (from the file Claude Code's status line writes)
+    private(set) var claude = ClaudeUsage()              // Claude's usage limits (from claude.ai or the file Claude Code's status line writes)
+    private(set) var claudeHistory: [ClaudeSample] = ClaudeSample.load()     // the last hours, for the session curve
     let breakdown = DiskBreakdown()
     @ObservationIgnored private var tempBusy = false          // a temperature reading is in progress
     private(set) var powerAvg = 0.0          // watts, since Modo was opened
@@ -214,7 +215,7 @@ final class StatsStore {
         if wants(.power) { readPower(&r) }
         if wants(.claude) {
             let usage = ClaudeUsage.read()
-            if usage != claude { claude = usage }
+            if usage != claude { claude = usage; recordClaude(usage) }
             ClaudeWeb.shared.refreshIfDue()
             r.claudeSession = usage.session.map { $0.shown / 100 }; r.claudeWeek = usage.week.map { $0.shown / 100 }
         }
@@ -252,12 +253,29 @@ final class StatsStore {
     /// Only for the README screenshots: a calm, coherent sample scene. Fills a minute of history with smooth
     /// curves and puts on the cards the same figures those curves end at (the real Mac may be under load
     /// right when the screenshot is taken, and the lines would come out flat). It touches nothing on the Mac and isn't saved.
+    /// Keeps a point of the curve each time new numbers arrive (at most one every 30 seconds)
+    private func recordClaude(_ usage: ClaudeUsage) {
+        guard usage.hasData else { return }
+        let now = Date().timeIntervalSince1970
+        if let last = claudeHistory.last, now - last.t < 30 { return }
+        claudeHistory = ClaudeSample.trimmed(claudeHistory + [ClaudeSample(t: now, session: usage.session?.percent, week: usage.week?.percent)])
+        ClaudeSample.save(claudeHistory)
+        ClaudeAlerts.check(usage)
+    }
+
     /// Only for screenshots: sample Claude usage (the real one depends on the moment)
     func seedDemoClaude() {
         let now = Date()
-        claude = ClaudeUsage(session: .init(percent: 13, resetsAt: now.addingTimeInterval(4 * 3600 + 41 * 60)),
-                             week: .init(percent: 14, resetsAt: now.addingTimeInterval(6 * 86400 + 3600)), updated: now.addingTimeInterval(-90))
-        var r = reading; r.claudeSession = 0.13; r.claudeWeek = 0.14; reading = r
+        claude = ClaudeUsage(session: .init(percent: 38, resetsAt: now.addingTimeInterval(4 * 3600 + 13 * 60)),
+                             week: .init(percent: 17, resetsAt: now.addingTimeInterval(6 * 86400)), updated: now.addingTimeInterval(-2))
+        // the curve of the last 47 minutes: a steady climb to 38 %, with a few steps like real use
+        let steps = 24
+        claudeHistory = (0...steps).map { i in
+            let x = Double(i) / Double(steps)
+            let wobble = sin(x * 9) * 1.6 * x
+            return ClaudeSample(t: now.timeIntervalSince1970 - (1 - x) * 47 * 60, session: max(0, 38 * pow(x, 0.85) + wobble), week: nil)
+        }
+        var r = reading; r.claudeSession = 0.38; r.claudeWeek = 0.17; reading = r
     }
 
     func seedDemoHistory(spike: Bool = false) {
@@ -685,7 +703,7 @@ struct WidgetBarView: View {
         case .ram: reading.ram ?? 0
         case .disk: reading.ssd ?? 0
         case .power: min((reading.power ?? 0) / 60, 1)
-        case .claude: reading.claudeSession ?? 0
+        case .claude: max(reading.claudeSession ?? 0, reading.claudeWeek ?? 0)
         case .temp: min(((reading.cpuTemp ?? reading.coreTemp) ?? 0) / 100, 1)
         default: 0
         }
@@ -736,6 +754,13 @@ struct WidgetBarView: View {
         if v >= 1_000 { return String(format: "%.0fK", v / 1_000) }
         return "0"
     }
+    /// «5h 38%»: the small name of the window, then its percentage
+    private func limitLine(_ name: String, _ v: Double?) -> some View {
+        HStack(spacing: 3) {
+            Text(name).font(.system(size: 8.5 * scale, weight: .semibold, design: labelDesign)).opacity(0.65)
+            Text(pct(v)).font(.system(size: 10.5 * scale, weight: .semibold, design: design)).monospacedDigit()
+        }
+    }
     private func rateLine(_ symbol: String, _ v: Double?) -> some View {
         HStack(spacing: 2) {
             Image(systemName: symbol).font(.system(size: 7.5 * scale, weight: .bold)).opacity(0.65)
@@ -745,7 +770,17 @@ struct WidgetBarView: View {
 
     var body: some View {
         Group {
-            if kind == .network {
+            if kind == .claude {
+                if compact {
+                    Text("5h \(pct(reading.claudeSession)) 7d \(pct(reading.claudeWeek))").font(.system(size: 12 * scale, weight: .semibold, design: design)).monospacedDigit()
+                } else {
+                    VStack(alignment: .leading, spacing: -1.5) {
+                        limitLine("5h", reading.claudeSession)
+                        limitLine("7d", reading.claudeWeek)
+                    }
+                    .frame(minWidth: 36)
+                }
+            } else if kind == .network {
                 if compact {
                     Text("↓\(barRate(reading.netDown)) ↑\(barRate(reading.netUp))").font(.system(size: 12 * scale, weight: .semibold, design: design)).monospacedDigit()
                 } else {

@@ -224,6 +224,18 @@ enum Snapshot {
             let saved = ClaudeUsage.file, backup = try? Data(contentsOf: saved)
             print("WEBTEST guardar:", ClaudeWeb.save(sample)); let u = ClaudeUsage.read()
             print("WEBTEST leído:", u.session.map { "\($0.percent)% reinicia \($0.resetsAt)" } ?? "nil", "|", u.week.map { "\($0.percent)% reinicia \($0.resetsAt)" } ?? "nil")
+            // alerts: once per level and window, again in a new window
+            let reset = Date().addingTimeInterval(3600), later = Date().addingTimeInterval(3600 + 25)       // same window (the time wobbles)
+            let a1 = ClaudeAlerts.nextAlert(percent: 50, resetsAt: reset, saved: [])
+            let a2 = ClaudeAlerts.nextAlert(percent: 81, resetsAt: reset, saved: [])
+            let a3 = ClaudeAlerts.nextAlert(percent: 83, resetsAt: later, saved: a2?.saved ?? [])
+            let a4 = ClaudeAlerts.nextAlert(percent: 96, resetsAt: reset, saved: a2?.saved ?? [])
+            let a5 = ClaudeAlerts.nextAlert(percent: 96, resetsAt: reset, saved: a4?.saved ?? [])
+            let a6 = ClaudeAlerts.nextAlert(percent: 82, resetsAt: reset.addingTimeInterval(5 * 3600), saved: a4?.saved ?? [])
+            print("WEBTEST avisos: 50%→\(a1?.level.description ?? "nada") | 81%→\(a2?.level.description ?? "nada") | 83% misma ventana→\(a3?.level.description ?? "nada") | 96%→\(a4?.level.description ?? "nada") | 96% otra vez→\(a5?.level.description ?? "nada") | ventana nueva 82%→\(a6?.level.description ?? "nada")")
+            // pace: 38 % after 47 min of 5 h → fast; 5 % after 3 h → on track; 100 % → reached; 30 % after 5 min → too early
+            func w(_ pct: Double, elapsed: TimeInterval, length: TimeInterval) -> ClaudeUsage.Window { .init(percent: pct, resetsAt: Date().addingTimeInterval(length - elapsed)) }
+            print("WEBTEST ritmo:", ClaudeUsage.pace(w(38, elapsed: 47 * 60, length: 18000), length: 18000), "|", ClaudeUsage.pace(w(5, elapsed: 3 * 3600, length: 18000), length: 18000), "|", ClaudeUsage.pace(w(100, elapsed: 3600, length: 18000), length: 18000), "|", ClaudeUsage.pace(w(30, elapsed: 300, length: 18000), length: 18000))
             print("WEBTEST sin ventanas se rechaza:", !ClaudeWeb.save(["five_hour": NSNull()]))
             if let backup { try? backup.write(to: saved) } else { try? FileManager.default.removeItem(at: saved) }
             fflush(stdout); NSApp.terminate(nil); return
