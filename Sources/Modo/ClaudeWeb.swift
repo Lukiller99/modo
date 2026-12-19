@@ -11,7 +11,7 @@ import WebKit
 /// - The result is written in the same file the Claude Code status line uses (`claude-usage.json`), so the rest of Modo reads one place.
 @MainActor
 @Observable
-final class ClaudeWeb: NSObject, WKNavigationDelegate, NSWindowDelegate {
+final class ClaudeWeb: NSObject, WKNavigationDelegate, WKUIDelegate, NSWindowDelegate {
     static let shared = ClaudeWeb()
 
     enum State: Equatable { case signedOut, signedIn, failed(String) }
@@ -22,6 +22,7 @@ final class ClaudeWeb: NSObject, WKNavigationDelegate, NSWindowDelegate {
     @ObservationIgnored private var loginView: WKWebView?
     @ObservationIgnored private var loginWindow: NSWindow?
     @ObservationIgnored private var loadWaiter: CheckedContinuation<Void, Never>?
+    @ObservationIgnored private var popups: [(view: WKWebView, window: NSWindow)] = []     // windows opened by the page (e.g. "Continue with Google")
     @ObservationIgnored private var lastFetch = Date.distantPast
     @ObservationIgnored private let flagKey = "claude.web.signedIn"
     @ObservationIgnored private let interval: TimeInterval = 120
@@ -35,8 +36,10 @@ final class ClaudeWeb: NSObject, WKNavigationDelegate, NSWindowDelegate {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .default()
         config.applicationNameForUserAgent = "Version/17.5 Safari/605.1.15"      // so sign-in providers treat it like Safari
+        config.preferences.javaScriptCanOpenWindowsAutomatically = true          // Google and Apple sign-in open a pop-up window
         let view = WKWebView(frame: NSRect(x: 0, y: 0, width: 980, height: 720), configuration: config)
         view.navigationDelegate = self
+        view.uiDelegate = self
         return view
     }
 
@@ -68,22 +71,60 @@ final class ClaudeWeb: NSObject, WKNavigationDelegate, NSWindowDelegate {
         state = .signedOut
     }
 
-    func windowWillClose(_ notification: Notification) { loginWindow = nil; loginView = nil }
+    func windowWillClose(_ notification: Notification) {
+        guard let closing = notification.object as? NSWindow else { return }
+        if closing === loginWindow {
+            loginWindow = nil; loginView = nil
+            for popup in popups { popup.window.delegate = nil; popup.window.close() }
+            popups = []
+        } else if let i = popups.firstIndex(where: { $0.window === closing }) {
+            popups.remove(at: i)
+            Task { try? await Task.sleep(for: .seconds(1.5)); await probeLogin() }      // the user may have finished and closed it by hand
+        }
+    }
 
     // MARK: - Page loading (the login window and the small hidden page we read from)
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         if webView === hidden { loadWaiter?.resume(); loadWaiter = nil; return }
-        guard webView === loginView else { return }
-        // On every page of the login window: are we in already? (the organizations answer says so)
-        Task {
-            let status = try? await webView.callAsyncJavaScript("const r = await fetch('/api/organizations', {credentials: 'include'}); return r.status;", arguments: [:], in: nil, contentWorld: .page) as? Int
-            guard status == 200 else { return }
-            UserDefaults.standard.set(true, forKey: flagKey)
-            state = .signedIn
-            loginWindow?.close()
-            await refresh(force: true)
-        }
+        if webView === loginView { Task { await probeLogin() } }        // on every page of the login window: are we in already?
+    }
+
+    /// The organizations answer says whether the session is open: if so, the login window is done
+    private func probeLogin() async {
+        guard let view = loginView else { return }
+        let status = try? await view.callAsyncJavaScript("const r = await fetch('/api/organizations', {credentials: 'include'}); return r.status;", arguments: [:], in: nil, contentWorld: .page) as? Int
+        guard status == 200 else { return }
+        UserDefaults.standard.set(true, forKey: flagKey)
+        state = .signedIn
+        loginWindow?.close()
+        await refresh(force: true)
+    }
+
+    // MARK: - Pop-up windows (the page opens one for "Continue with Google" / "Continue with Apple")
+
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        guard webView === loginView || popups.contains(where: { $0.view === webView }) else { return nil }
+        let popup = WKWebView(frame: NSRect(x: 0, y: 0, width: 500, height: 680), configuration: configuration)      // the configuration it brings: the page talks to it
+        popup.navigationDelegate = self
+        popup.uiDelegate = self
+        let window = NSWindow(contentRect: popup.frame, styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
+        window.title = L("Iniciar sesión en Claude")
+        window.contentView = popup
+        window.isReleasedWhenClosed = false
+        window.delegate = self
+        window.center()
+        window.makeKeyAndOrderFront(nil)
+        popups.append((popup, window))
+        return popup
+    }
+
+    /// The page closes its own pop-up when it is done (sign-in finished)
+    func webViewDidClose(_ webView: WKWebView) {
+        guard let i = popups.firstIndex(where: { $0.view === webView }) else { return }
+        let window = popups.remove(at: i).window
+        window.delegate = nil; window.close()
+        Task { try? await Task.sleep(for: .seconds(1.5)); await probeLogin() }
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { if webView === hidden { loadWaiter?.resume(); loadWaiter = nil } }
@@ -159,6 +200,20 @@ final class ClaudeWeb: NSObject, WKNavigationDelegate, NSWindowDelegate {
         guard !out.isEmpty, let data = try? JSONSerialization.data(withJSONObject: out) else { return false }
         try? FileManager.default.createDirectory(at: ClaudeUsage.file.deletingLastPathComponent(), withIntermediateDirectories: true)
         return (try? data.write(to: ClaudeUsage.file, options: .atomic)) != nil
+    }
+
+    /// Only for the test harness: does a script-opened window get a pop-up window of its own (instead of "Popup was blocked")?
+    func popupTest() async -> String {
+        let view = makeWebView()
+        loginView = view                       // the pop-up rule only serves the login window
+        view.loadHTMLString("<html><body>x</body></html>", baseURL: URL(string: "https://claude.ai/")!)
+        try? await Task.sleep(for: .seconds(1))
+        let opened = try? await view.callAsyncJavaScript("const w = window.open('about:blank', 'p', 'width=400,height=500'); return w !== null;", arguments: [:], in: nil, contentWorld: .page) as? Bool
+        try? await Task.sleep(for: .milliseconds(500))
+        let windows = popups.count
+        for popup in popups { popup.window.delegate = nil; popup.window.close() }
+        popups = []; loginView = nil
+        return "window.open devolvió \(opened.map { $0 ? "una ventana" : "null (bloqueada)" } ?? "error") | ventanas emergentes de Modo: \(windows)"
     }
 
     /// Only for the test harness: does the page load and does the anonymous request answer as expected? (no account involved)

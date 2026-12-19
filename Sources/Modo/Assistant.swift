@@ -96,6 +96,9 @@ final class AssistantStore {
     private(set) var localModels: [String] = []                          // models installed in Ollama
     private(set) var ollamaRunning = false
     private(set) var detected = false
+    private(set) var signedIn: [AssistantProvider: Bool] = [:]               // "claude" / "codex" with an open session (nil = couldn't tell)
+    private(set) var authBusy: AssistantProvider?                            // signing in or out right now
+    private(set) var authNote: String?                                       // what went wrong, if something did
     var keyDraft: [AssistantProvider: String] = [:]                      // what is being typed (never shown afterwards)
     private(set) var keySaved: Set<AssistantProvider> = []
 
@@ -117,7 +120,7 @@ final class AssistantStore {
     /// Is this provider ready to use?
     func isReady(_ p: AssistantProvider) -> Bool {
         switch p {
-        case .claudeCode, .codex: commandPaths[p] != nil
+        case .claudeCode, .codex: commandPaths[p] != nil && signedIn[p] != false      // unknown counts as ready: the command will say if not
         case .anthropicAPI, .openAIAPI: keySaved.contains(p)
         case .ollama: ollamaRunning && !localModels.isEmpty
         }
@@ -126,6 +129,7 @@ final class AssistantStore {
     /// What this provider is missing, in one sentence
     func missing(_ p: AssistantProvider) -> String? {
         guard detected, !isReady(p) else { return nil }
+        if p.isCommand, commandPaths[p] != nil { return L("Todavía no has iniciado sesión en «%@».", p.command) }
         switch p {
         case .claudeCode: return L("No encuentro el comando «claude». Instala Claude Code e inicia sesión.")
         case .codex: return L("No encuentro el comando «codex». Instala Codex CLI e inicia sesión.")
@@ -147,12 +151,65 @@ final class AssistantStore {
         for p in [AssistantProvider.claudeCode, .codex] {
             if let path = await Self.locate(p.command) { commandPaths[p] = path } else { commandPaths[p] = nil }
         }
+        for p in [AssistantProvider.claudeCode, .codex] { signedIn[p] = commandPaths[p] == nil ? nil : await Self.sessionState(p) }
         let tags = await Self.ollamaTags()
         ollamaRunning = tags != nil
         localModels = tags ?? []
         if provider == .ollama, (models[.ollama] ?? "").isEmpty || !localModels.contains(models[.ollama] ?? "") { models[.ollama] = localModels.first ?? "" }
         if models[.ollama] == nil || models[.ollama] == "" { models[.ollama] = localModels.first ?? "" }
         detected = true
+    }
+
+    /// Is there an open session? Asks the command itself (it reads nothing of the account except yes/no)
+    nonisolated private static func sessionState(_ p: AssistantProvider) async -> Bool? {
+        switch p {
+        case .claudeCode:
+            let out = await runCommand("/bin/zsh", ["-lic", "claude auth status --json 2>/dev/null"])
+            guard let data = out.split(separator: "\n").last.map({ Data($0.utf8) }) ?? Optional(Data(out.utf8)),
+                  let json = (try? JSONSerialization.jsonObject(with: Data(out.utf8))) as? [String: Any] ?? (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+                  let logged = json["loggedIn"] as? Bool else { return nil }
+            return logged
+        case .codex:
+            let out = (await runCommand("/bin/zsh", ["-lic", "codex login status 2>&1"])).lowercased()
+            if out.contains("not logged in") { return false }
+            if out.contains("logged in") { return true }
+            return nil
+        default: return nil
+        }
+    }
+
+    /// Opens the browser to sign in with the provider's own command; waits until it finishes (at most 5 minutes)
+    func signIn(_ p: AssistantProvider) async {
+        guard p.isCommand, authBusy == nil else { return }
+        authBusy = p; authNote = nil
+        _ = await Self.runWithTimeout("\(p.command) \(p == .codex ? "login" : "auth login --claudeai")", seconds: 300)
+        await detect()
+        if signedIn[p] != true { authNote = L("No se completó el inicio de sesión.") }
+        authBusy = nil
+    }
+
+    func signOut(_ p: AssistantProvider) async {
+        guard p.isCommand, authBusy == nil else { return }
+        authBusy = p; authNote = nil
+        _ = await Self.runWithTimeout("\(p.command) \(p == .codex ? "logout" : "auth logout")", seconds: 30)
+        await detect()
+        authBusy = nil
+    }
+
+    /// Runs a command in the user's shell (so it finds `claude` / `codex`) and gives up after `seconds`
+    nonisolated private static func runWithTimeout(_ command: String, seconds: Double) async -> String {
+        await Task.detached {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/bin/zsh")
+            process.arguments = ["-lic", command]
+            let pipe = Pipe()
+            process.standardOutput = pipe; process.standardError = pipe; process.standardInput = FileHandle.nullDevice
+            do { try process.run() } catch { return "" }
+            let killer = Task { try? await Task.sleep(for: .seconds(seconds)); if process.isRunning { process.terminate() } }
+            let data = pipe.fileHandleForReading.readDataToEndOfFile()
+            process.waitUntilExit(); killer.cancel()
+            return String(decoding: data, as: UTF8.self)
+        }.value
     }
 
     /// Looks for a command using the user's shell (an app opened from Finder doesn't inherit its PATH)

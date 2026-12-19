@@ -207,9 +207,19 @@ enum Snapshot {
             if let old { UserDefaults.standard.set(old, forKey: key) } else { UserDefaults.standard.removeObject(forKey: key) }
             fflush(stdout); NSApp.terminate(nil); return
         }
+        // MODO_SNAPSHOT_AUTH=1 → the Assistant's providers with their real sign-in state (yes/no only; calls no AI, changes no session)
+        if ProcessInfo.processInfo.environment["MODO_SNAPSHOT_AUTH"] != nil {
+            let state = PanelState(); state.section = .asistente
+            await state.assistant.detect()
+            print("AUTH claude: comando =", state.assistant.commandPaths[.claudeCode] != nil, "| sesión =", state.assistant.signedIn[.claudeCode].map(String.init) ?? "nil", "| listo =", state.assistant.isReady(.claudeCode))
+            print("AUTH codex: comando =", state.assistant.commandPaths[.codex] != nil, "| sesión =", state.assistant.signedIn[.codex].map(String.init) ?? "nil", "| listo =", state.assistant.isReady(.codex))
+            await shot("27-asistente-sesion", PanelView(store: store, stats: stats, state: state).frame(width: 1120, height: 900), wait: 1.5)
+            fflush(stdout); NSApp.terminate(nil); return
+        }
         // MODO_SNAPSHOT_WEBTEST=1 → the web transport without any account: the page loads and the anonymous request answers (and the answer reading)
         if ProcessInfo.processInfo.environment["MODO_SNAPSHOT_WEBTEST"] != nil {
             print("WEBTEST anónimo:", await ClaudeWeb.shared.transportTest())
+            print("WEBTEST popup:", await ClaudeWeb.shared.popupTest())
             let sample: [String: Any] = ["five_hour": ["utilization": 13.0, "resets_at": "2026-12-19T19:00:00.123456+00:00"], "seven_day": ["utilization": 14.5, "resets_at": "2026-12-25T16:00:00Z"], "seven_day_opus": NSNull()]
             let saved = ClaudeUsage.file, backup = try? Data(contentsOf: saved)
             print("WEBTEST guardar:", ClaudeWeb.save(sample)); let u = ClaudeUsage.read()

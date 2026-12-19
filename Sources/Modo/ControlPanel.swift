@@ -441,6 +441,7 @@ private struct AssistantPane: View {
                         Text(p.how).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 6)
+                    if assistant.authBusy == p { ProgressView().controlSize(.small) }
                     if assistant.detected { Chip(text: ready ? L("Listo") : L("Sin conectar"), tint: ready ? Theme.good : Color.secondary) }
                     Image(systemName: selected ? "checkmark.circle.fill" : "circle").foregroundStyle(selected ? Theme.accent : Color.secondary.opacity(0.5))
                 }
@@ -486,7 +487,27 @@ private struct AssistantPane: View {
                 Spacer()
             }
         } else if let why = assistant.missing(p) {
-            Text(why).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 8) {
+                Text(why).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                if p.isCommand, assistant.commandPaths[p] != nil { signInButton(p) }
+            }
+        }
+        if p.isCommand, assistant.signedIn[p] == true {
+            HStack {
+                Label(L("Sesión iniciada"), systemImage: "checkmark.seal.fill").font(.caption).foregroundStyle(.secondary)
+                Spacer()
+                Button(L("Cerrar sesión")) { Task { await assistant.signOut(p) } }.buttonStyle(SoftButtonStyle(tint: Theme.bad)).disabled(assistant.authBusy != nil)
+            }
+        }
+    }
+
+    /// Opens the provider's own sign-in in the browser; Modo only waits for it to finish
+    private func signInButton(_ p: AssistantProvider) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Button { Task { await assistant.signIn(p) } } label: {
+                Label(assistant.authBusy == p ? L("Esperando el navegador…") : L("Iniciar sesión"), systemImage: "person.crop.circle")
+            }.buttonStyle(PrimaryButtonStyle()).disabled(assistant.authBusy != nil)
+            if let note = assistant.authNote, assistant.authBusy == nil { Text(note).font(.caption).foregroundStyle(Theme.bad) }
         }
     }
 }
