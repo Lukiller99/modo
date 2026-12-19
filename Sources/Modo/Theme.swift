@@ -24,6 +24,20 @@ enum Theme {
     static let warn = Color(red: 0.84, green: 0.67, blue: 0.38)   // warning
     static let bad  = Color(red: 0.78, green: 0.43, blue: 0.43)   // problema / destructivo
 
+    /// A color with its own value for the dark and the light appearance (the same hue, brighter on dark and deeper on light so text stays readable)
+    static func adaptive(dark: Color, light: Color) -> Color {
+        Color(nsColor: NSColor(name: nil) { appearance in
+            appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor(dark) : NSColor(light)
+        })
+    }
+
+    /// Claude's terracotta for numbers, bars and curves: readable on both appearances
+    static let claudeInk = adaptive(dark: Color(red: 0.96, green: 0.60, blue: 0.46), light: Color(red: 0.74, green: 0.33, blue: 0.20))
+    /// Pace messages: fast (amber), normal (green), limit reached (red)
+    static let paceFast = adaptive(dark: Color(red: 0.98, green: 0.78, blue: 0.45), light: Color(red: 0.62, green: 0.42, blue: 0.06))
+    static let paceGood = adaptive(dark: Color(red: 0.52, green: 0.82, blue: 0.64), light: Color(red: 0.18, green: 0.48, blue: 0.30))
+    static let paceBad  = adaptive(dark: Color(red: 0.97, green: 0.55, blue: 0.55), light: Color(red: 0.72, green: 0.25, blue: 0.25))
+
     /// Bar tone by how full it is: normal → warning → problem
     static func level(_ fraction: Double, base: Color = accent) -> Color {
         fraction > 0.9 ? bad : fraction > 0.78 ? warn : base

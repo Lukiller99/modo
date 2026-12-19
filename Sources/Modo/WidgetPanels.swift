@@ -87,9 +87,9 @@ private struct ClaudePanel: View {
     private func paceLine(_ window: ClaudeUsage.Window, length: TimeInterval, noun: String) -> (text: String, color: Color)? {
         if window.expired { return nil }
         switch ClaudeUsage.pace(window, length: length) {
-        case .reached: return (L("Límite alcanzado"), Theme.bad)
-        case .fast(let seconds): return (L("Vas rápido: límite en %@", ClaudeUsage.remaining(seconds)), Theme.warn)
-        case .onTrack: return (noun == "week" ? L("Ritmo normal: te sobra la semana") : L("Ritmo normal: te sobra la sesión"), Theme.good)
+        case .reached: return (L("Límite alcanzado"), Theme.paceBad)
+        case .fast(let seconds): return (L("Vas rápido: límite en %@", ClaudeUsage.remaining(seconds)), Theme.paceFast)
+        case .onTrack: return (noun == "week" ? L("Ritmo normal: te sobra la semana") : L("Ritmo normal: te sobra la sesión"), Theme.paceGood)
         case .tooEarly: return (L("Aún es pronto para estimar el ritmo"), Color.secondary)
         }
     }
@@ -97,14 +97,14 @@ private struct ClaudePanel: View {
     /// One limit: its title and reset, the big number with the pace next to it, and the bar with a tick for the time that has passed
     private func section(_ title: String, _ window: ClaudeUsage.Window, length: TimeInterval, noun: String, big: CGFloat, showCurve: Bool) -> some View {
         let fraction = window.shown / 100
-        let color = Theme.level(fraction, base: Theme.claude)
+        let color = fraction > 0.9 ? Theme.paceBad : fraction > 0.78 ? Theme.paceFast : Theme.claudeInk
         let pace = paceLine(window, length: length, noun: noun)
         let passed = window.expired ? 0 : window.elapsedFraction(of: length)
         return VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
                 Text(title).font(.system(size: 10.5, weight: .semibold)).tracking(0.8).foregroundStyle(.secondary)
                 Spacer()
-                Text(window.expired ? L("Se reinició") : L("reinicia en %@", ClaudeUsage.remaining(window.resetsAt.timeIntervalSinceNow))).font(.caption).foregroundStyle(.tertiary)
+                Text(window.expired ? L("Se reinició") : L("reinicia en %@", ClaudeUsage.remaining(window.resetsAt.timeIntervalSinceNow))).font(.caption).foregroundStyle(.secondary)
             }
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text("\(Int(window.shown.rounded()))%").font(.system(size: big, weight: .medium, design: .rounded)).monospacedDigit().foregroundStyle(color)
@@ -112,13 +112,13 @@ private struct ClaudePanel: View {
             }
             GeometryReader { g in
                 ZStack(alignment: .leading) {
-                    Capsule().fill(Color.primary.opacity(0.1))
+                    Capsule().fill(Color.primary.opacity(0.16))
                     Capsule().fill(color).frame(width: max(g.size.width * fraction, fraction > 0 ? 6 : 0))
                     if !window.expired { RoundedRectangle(cornerRadius: 1).fill(Color.primary.opacity(0.85)).frame(width: 2, height: 15).offset(x: g.size.width * passed - 1) }
                 }
             }.frame(height: 15)
             if showCurve {
-                Text(L("La raya marca cuánto del periodo ya pasó (%@)", "\(Int((passed * 100).rounded())) %")).font(.caption2).foregroundStyle(.tertiary)
+                Text(L("La raya marca cuánto del periodo ya pasó (%@)", "\(Int((passed * 100).rounded())) %")).font(.caption).foregroundStyle(.secondary)
                 sessionCurve(window).padding(.top, 2)
             }
         }
@@ -130,7 +130,7 @@ private struct ClaudePanel: View {
         let start = window.resetsAt.timeIntervalSince1970 - ClaudeUsage.sessionLength
         let points = stats.claudeHistory.filter { $0.t >= start && $0.session != nil }
         if points.count >= 2, let first = points.first?.t, let last = points.last?.t, last > first {
-            let color = Theme.level(window.shown / 100, base: Theme.claude)
+            let color = window.shown > 90 ? Theme.paceBad : window.shown > 78 ? Theme.paceFast : Theme.claudeInk
             Canvas { ctx, size in
                 let pad: CGFloat = 4
                 func pt(_ p: ClaudeSample) -> CGPoint {
@@ -221,13 +221,13 @@ private struct ClaudePanel: View {
                 .padding(14)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .solidCard(radius: 16, wash: Theme.claude.opacity(0.08))
-                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.claude.opacity(0.25), lineWidth: 1))
+                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.claudeInk.opacity(0.35), lineWidth: 1))
                 HStack(spacing: 8) {
                     if case .failed = web.state { Label(L("No pude actualizar"), systemImage: "exclamationmark.triangle.fill").font(.caption).foregroundStyle(Theme.bad) }
                     else {
                         let parts = [usage.updated.map { L("Actualizado %@", $0.formatted(.relative(presentation: .named, unitsStyle: .abbreviated))) },
                                      alertsOn ? L("avisa al 80 % y al 95 %") : nil].compactMap { $0 }
-                        Text(parts.joined(separator: "  ·  ")).font(.caption).foregroundStyle(.tertiary)
+                        Text(parts.joined(separator: "  ·  ")).font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
                     menu
