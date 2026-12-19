@@ -514,7 +514,7 @@
 "Aún es pronto para estimar el ritmo" = "Too early to estimate the pace";
 "Se reinició" = "Reset";
 "reinicia en %@" = "resets in %@";
-"La raya marca cuánto del periodo ya pasó (%@)" = "The tick shows how much of the period has passed (%@)";
+"La raya marca cuánto del periodo ya pasó (%@)" = "The tick shows the time already elapsed (%@)";
 "SESIÓN · 5 HORAS" = "SESSION · 5 HOURS";
 "SEMANA · 7 DÍAS" = "WEEK · 7 DAYS";
 "avisa al 80 % y al 95 %" = "alerts at 80% and 95%";

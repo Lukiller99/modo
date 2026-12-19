@@ -252,6 +252,7 @@ enum Snapshot {
         if let mode = ProcessInfo.processInfo.environment["MODO_SNAPSHOT_CLAUDE"] {
             if mode != "empty" { stats.seedDemoClaude() }
             await shot("26-claude", WidgetPopoverView(kind: .claude, store: store, stats: stats), wait: 1.2)
+            await shot("26-claude-2x", WidgetPopoverView(kind: .claude, store: store, stats: stats), wait: 1.2, scale: 2)     // double resolution (for the README)
             if mode != "empty", let img = widgetMenuBarImage(.claude, reading: stats.reading, compact: false, padding: 8) {
                 let strip = HStack(spacing: 0) { Image(nsImage: img).renderingMode(.template).foregroundStyle(.white) }.padding(10).background(Color(white: 0.12))
                 let r = ImageRenderer(content: strip); r.scale = 4

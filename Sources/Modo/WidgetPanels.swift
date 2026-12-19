@@ -118,7 +118,7 @@ private struct ClaudePanel: View {
                 }
             }.frame(height: 15)
             if showCurve {
-                Text(L("La raya marca cuánto del periodo ya pasó (%@)", "\(Int((passed * 100).rounded())) %")).font(.caption).foregroundStyle(.secondary)
+                Text(L("La raya marca cuánto del periodo ya pasó (%@)", "\(Int((passed * 100).rounded()))\u{00A0}%")).font(.caption).foregroundStyle(.secondary)
                 sessionCurve(window).padding(.top, 2)
             }
         }
