@@ -215,6 +215,7 @@ final class StatsStore {
         if wants(.claude) {
             let usage = ClaudeUsage.read()
             if usage != claude { claude = usage }
+            ClaudeWeb.shared.refreshIfDue()
             r.claudeSession = usage.session.map { $0.shown / 100 }; r.claudeWeek = usage.week.map { $0.shown / 100 }
         }
         if wants(.network) { readNetwork(); r.netDown = net.downRate; r.netUp = net.upRate } else { lastNet = [:]; lastNetAt = nil }

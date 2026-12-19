@@ -207,6 +207,17 @@ enum Snapshot {
             if let old { UserDefaults.standard.set(old, forKey: key) } else { UserDefaults.standard.removeObject(forKey: key) }
             fflush(stdout); NSApp.terminate(nil); return
         }
+        // MODO_SNAPSHOT_WEBTEST=1 → the web transport without any account: the page loads and the anonymous request answers (and the answer reading)
+        if ProcessInfo.processInfo.environment["MODO_SNAPSHOT_WEBTEST"] != nil {
+            print("WEBTEST anónimo:", await ClaudeWeb.shared.transportTest())
+            let sample: [String: Any] = ["five_hour": ["utilization": 13.0, "resets_at": "2026-12-19T19:00:00.123456+00:00"], "seven_day": ["utilization": 14.5, "resets_at": "2026-12-25T16:00:00Z"], "seven_day_opus": NSNull()]
+            let saved = ClaudeUsage.file, backup = try? Data(contentsOf: saved)
+            print("WEBTEST guardar:", ClaudeWeb.save(sample)); let u = ClaudeUsage.read()
+            print("WEBTEST leído:", u.session.map { "\($0.percent)% reinicia \($0.resetsAt)" } ?? "nil", "|", u.week.map { "\($0.percent)% reinicia \($0.resetsAt)" } ?? "nil")
+            print("WEBTEST sin ventanas se rechaza:", !ClaudeWeb.save(["five_hour": NSNull()]))
+            if let backup { try? backup.write(to: saved) } else { try? FileManager.default.removeItem(at: saved) }
+            fflush(stdout); NSApp.terminate(nil); return
+        }
         // MODO_SNAPSHOT_CLAUDE=1 → the Claude usage widget (sample figures; =empty shows the not-connected panel)
         if let mode = ProcessInfo.processInfo.environment["MODO_SNAPSHOT_CLAUDE"] {
             if mode != "empty" { stats.seedDemoClaude() }

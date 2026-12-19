@@ -73,10 +73,12 @@ func historySpan() -> String {
 
 // MARK: - Claude
 
-/// How much of Claude's limits are used: the 5-hour session and the week. The data comes from a status line that Modo
-/// adds to Claude Code (it only copies the numbers Claude Code already shows; no network, no credentials).
+/// How much of Claude's limits are used: the 5-hour session and the week.
+/// It comes from the user's own sign-in to claude.ai (a window of its own: Modo never sees the password), or from a status
+/// line Modo adds to Claude Code that only copies the numbers Claude Code already has.
 private struct ClaudePanel: View {
     let stats: StatsStore
+    private let web = ClaudeWeb.shared
     @State private var link: ClaudeUsage.Link = .unknown
     @State private var busy = false
     @State private var failed = false
@@ -104,7 +106,7 @@ private struct ClaudePanel: View {
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(color.opacity(0.22), lineWidth: 1))
     }
 
-    private func connect() {
+    private func connectStatusLine() {
         busy = true; failed = false
         Task {
             let result = await runScript(path: ModoPaths.script, args: ["claude-usage", "on"])
@@ -114,12 +116,51 @@ private struct ClaudePanel: View {
         }
     }
 
-    private func disconnect() {
+    private func disconnectStatusLine() {
         Task {
             _ = await runScript(path: ModoPaths.script, args: ["claude-usage", "off"])
             link = ClaudeUsage.link()
             stats.refresh()
         }
+    }
+
+    private var menu: some View {
+        Menu {
+            if web.state == .signedIn || { if case .failed = web.state { return true } else { return false } }() {
+                Button(L("Actualizar ahora"), systemImage: "arrow.clockwise") { Task { await web.refresh(force: true); stats.refresh() } }
+                Button(L("Cerrar sesión de Claude"), systemImage: "rectangle.portrait.and.arrow.right") { Task { await web.signOut(); stats.refresh() } }
+            }
+            if link == .connected { Button(L("Desconectar la línea de estado"), systemImage: "link.badge.minus") { disconnectStatusLine() } }
+        } label: { Image(systemName: "ellipsis.circle").foregroundStyle(.secondary) }
+            .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+    }
+
+    private var emptyState: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Image(systemName: "sparkle").font(.system(size: 22)).foregroundStyle(Theme.claude)
+            switch web.state {
+            case .signedIn:
+                HStack(spacing: 8) { ProgressView().controlSize(.small); Text(L("Leyendo tu uso en claude.ai…")).font(.callout.weight(.semibold)) }
+            case .failed(let message):
+                Text(L("No pude leer tu uso")).font(.callout.weight(.semibold))
+                Text(message).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Button { Task { await web.refresh(force: true); stats.refresh() } } label: { Label(L("Reintentar"), systemImage: "arrow.clockwise") }.buttonStyle(SoftButtonStyle(fill: true))
+            case .signedOut:
+                Text(L("Mira tu límite de Claude aquí")).font(.callout.weight(.semibold))
+                Text(L("Inicia sesión en Claude en una ventana de Modo. La contraseña la escribes tú y Modo no la ve: solo lee cuánto llevas de tu sesión y de tu semana."))
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Button { web.signIn() } label: { Label(L("Iniciar sesión con Claude"), systemImage: "person.crop.circle") }.buttonStyle(PrimaryButtonStyle())
+                switch link {
+                case .connected:
+                    Text(L("La línea de estado de Claude Code está conectada: los números también aparecen cuando usas Claude Code.")).font(.caption2).foregroundStyle(.tertiary).fixedSize(horizontal: false, vertical: true)
+                case .notConnected:
+                    Button { connectStatusLine() } label: { Text(L("o usar la línea de estado de Claude Code")).font(.caption) }.buttonStyle(.plain).foregroundStyle(Theme.accent).disabled(busy)
+                    if failed { Label(L("No pude cambiar la configuración de Claude Code."), systemImage: "exclamationmark.triangle.fill").font(.caption).foregroundStyle(Theme.bad) }
+                default: EmptyView()
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading).card()
     }
 
     var body: some View {
@@ -129,38 +170,18 @@ private struct ClaudePanel: View {
                 if let s = usage.session { usageCard(L("Sesión actual"), s) }
                 if let w = usage.week { usageCard(L("Límite semanal"), w) }
                 HStack(spacing: 8) {
-                    if let updated = usage.updated {
+                    if case .failed = web.state { Label(L("No pude actualizar"), systemImage: "exclamationmark.triangle.fill").font(.caption).foregroundStyle(Theme.bad) }
+                    else if let updated = usage.updated {
                         Text(L("Actualizado %@", updated.formatted(.relative(presentation: .named, unitsStyle: .abbreviated)))).font(.caption).foregroundStyle(.tertiary)
                     }
                     Spacer()
-                    if link == .connected { Button(L("Desconectar")) { disconnect() }.buttonStyle(.plain).font(.caption).foregroundStyle(.secondary) }
+                    menu
                 }
-                Text(L("Los números se renuevan mientras usas Claude Code.")).font(.caption2).foregroundStyle(.tertiary)
             } else {
-                VStack(alignment: .leading, spacing: 10) {
-                    Image(systemName: "sparkle").font(.system(size: 22)).foregroundStyle(Theme.claude)
-                    switch link {
-                    case .connected:
-                        Text(L("Esperando datos de Claude Code")).font(.callout.weight(.semibold))
-                        Text(L("Aparecen cuando Claude responde en una sesión de Claude Code. Solo hay datos con una suscripción Pro, Max o Ultra."))
-                            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    case .otherStatusLine:
-                        Text(L("Ya tienes otra línea de estado")).font(.callout.weight(.semibold))
-                        Text(L("Claude Code ya usa una línea de estado tuya y Modo no la cambia."))
-                            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    default:
-                        Text(L("Mira tu límite de Claude aquí")).font(.callout.weight(.semibold))
-                        Text(L("Modo añade una línea de estado a Claude Code que guarda los porcentajes de tu sesión y de tu semana, y los muestra en la barra. Solo copia los números que Claude Code ya tiene: no usa internet ni tus credenciales."))
-                            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                        Button { connect() } label: { Label(L("Conectar con Claude Code"), systemImage: "link") }
-                            .buttonStyle(PrimaryButtonStyle()).disabled(busy)
-                        if failed { Label(L("No pude cambiar la configuración de Claude Code."), systemImage: "exclamationmark.triangle.fill").font(.caption).foregroundStyle(Theme.bad) }
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading).card()
+                emptyState
             }
         }
-        .task { link = ClaudeUsage.link() }
+        .task { link = ClaudeUsage.link(); await web.refresh(force: false) }
     }
 }
 
