@@ -115,8 +115,22 @@ final class ModeIcons {
 extension Theme {
     /// Fill of the boxes: SOLID. The window can be translucent, but text never rests on the blurred background.
     static let cardFill = Color(nsColor: NSColor(name: nil) { appearance in
-        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor(white: 0.165, alpha: 1) : NSColor(white: 0.975, alpha: 1)
+        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor(white: 0.185, alpha: 1) : NSColor(white: 0.975, alpha: 1)
     })
+}
+
+extension Theme {
+    /// Small captions and labels inside boxes: softer than the main text but clearly readable (the system's "secondary" gets too faint on dark boxes)
+    static let softText = Color.primary.opacity(0.68)
+
+    /// The same hue as `tint`, lighter on dark boxes and deeper on light ones, so small icons and marks don't sink into the box
+    static func legible(_ tint: Color) -> Color {
+        Color(nsColor: NSColor(name: nil) { appearance in
+            let base = NSColor(tint)
+            let dark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            return base.blended(withFraction: dark ? 0.32 : 0.22, of: dark ? .white : .black) ?? base
+        })
+    }
 }
 
 extension View {
@@ -133,7 +147,7 @@ extension View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .solidCard(radius: Theme.corner, wash: highlighted ? tint.opacity(0.10) : .clear)
             .overlay(RoundedRectangle(cornerRadius: Theme.corner, style: .continuous)
-                .strokeBorder(highlighted ? tint.opacity(0.55) : Color.primary.opacity(0.07), lineWidth: highlighted ? 1.5 : 1))
+                .strokeBorder(highlighted ? tint.opacity(0.55) : Color.primary.opacity(0.12), lineWidth: highlighted ? 1.5 : 1))
     }
 }
 

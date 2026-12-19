@@ -367,13 +367,13 @@ private struct HeroCard: View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
-                    Text(title.uppercased()).font(.system(size: 10.5, weight: .semibold)).tracking(0.8).foregroundStyle(.secondary)
+                    Text(title.uppercased()).font(.system(size: 10.5, weight: .semibold)).tracking(0.8).foregroundStyle(Theme.softText)
                     Spacer()
                     if let chip { Chip(text: chip.0, tint: chip.1) }
-                    else if let note { Text(note).font(.caption).monospacedDigit().foregroundStyle(.secondary) }
+                    else if let note { Text(note).font(.caption).monospacedDigit().foregroundStyle(Theme.softText) }
                 }
                 Text(value).font(.system(size: 46, weight: .medium, design: .rounded)).monospacedDigit().foregroundStyle(tint)
-                if let detail { Text(detail).font(.caption).foregroundStyle(.secondary) }
+                if let detail { Text(detail).font(.system(size: 12)).foregroundStyle(Theme.softText) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 14).padding(.top, 14).padding(.bottom, hasChart ? 8 : 14)
@@ -396,9 +396,9 @@ struct Tile: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Image(systemName: icon).font(.system(size: 11, weight: .semibold)).foregroundStyle(tint)
-            Text(value).font(.system(size: 17, weight: .semibold, design: .rounded)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
-            Text(caption).font(.caption).foregroundStyle(.secondary)
+            Image(systemName: icon).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.legible(tint))
+            Text(value).font(.system(size: 18, weight: .semibold, design: .rounded)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+            Text(caption).font(.system(size: 12)).foregroundStyle(Theme.softText)
         }
         .card(padding: 11)
     }
