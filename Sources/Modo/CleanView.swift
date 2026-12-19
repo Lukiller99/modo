@@ -11,12 +11,12 @@ struct CleanView: View {
             ScreenHeader(title: L("Limpiar disco"), subtitle: subtitle, backTitle: L("Disco")) { store.closeClean() }
             switch store.cleanPhase {
             case .scanning, .none:
-                HStack(spacing: 10) { ProgressView().controlSize(.small); Text(L("Midiendo qué ocupa espacio…")).foregroundStyle(.secondary) }.card()
+                HStack(spacing: 10) { PixelLoader(); Text(L("Midiendo qué ocupa espacio…")).foregroundStyle(.secondary) }.card()
                 Text(L("Todavía no borro nada.")).font(.caption).foregroundStyle(.secondary)
             case .ready:
                 ready
             case .cleaning:
-                HStack(spacing: 10) { ProgressView().controlSize(.small); Text(L("Limpiando…")).foregroundStyle(.secondary) }.card()
+                HStack(spacing: 10) { PixelLoader(); Text(L("Limpiando…")).foregroundStyle(.secondary) }.card()
                 if !store.cleanLog.isEmpty { LogView(lines: store.cleanLog) }
             case .done(let freed):
                 done(freed)
