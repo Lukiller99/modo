@@ -143,7 +143,7 @@ enum Snapshot {
                 for _ in 0..<3 { stats.refresh(); try? await Task.sleep(for: .milliseconds(800)) }
                 stats.seedDemoClaude()          // invented Claude numbers in the sample bar, not the real account's
                 await shot("8-panel-widgets", PanelView(store: store, stats: stats, state: { let s = PanelState(); s.section = .widgets; return s }()).frame(width: 1120, height: 640), wait: 1.5)
-                await shot("10-panel-apariencia", PanelView(store: store, stats: stats, state: { let s = PanelState(); s.section = .apariencia; return s }()).frame(width: 1120, height: 960), wait: 1.5)
+                await shot("10-panel-apariencia", PanelView(store: store, stats: stats, state: { let s = PanelState(); s.section = .apariencia; return s }()).frame(width: 1120, height: 1100), wait: 1.5)
                 fflush(stdout); NSApp.terminate(nil)
             }
             return
