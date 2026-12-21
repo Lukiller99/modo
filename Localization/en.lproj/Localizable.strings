@@ -136,7 +136,9 @@
 "El modelo local no devolvió texto." = "The local model returned no text.";
 "El modelo no propuso ideas. Prueba otra vez." = "The model didn't suggest any ideas. Try again.";
 "Elegir" = "Choose";
-"Elige un color solo para ese widget. «Como el resto» sigue el ajuste de arriba." = "Choose a color just for that widget. «Same as the rest» follows the setting above.";
+"Elige un color solo para ese widget. Los demás círculos son colores fijos." = "Choose a color just for that widget. The other circles are fixed colors.";
+"= Como el resto: sigue el ajuste de arriba." = "= Same as the rest: follows the setting above.";
+"A Automático: blanco o negro, según la barra de tu Mac." = "A Automatic: white or black, depending on your Mac's menu bar.";
 "Elige un modelo de Ollama." = "Choose an Ollama model.";
 "Elige un modo para editarlo" = "Choose a mode to edit it";
 "En espera" = "Standby";

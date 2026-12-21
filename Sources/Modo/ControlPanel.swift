@@ -755,13 +755,17 @@ private struct AppearancePane: View {
                     VStack(alignment: .leading, spacing: 8) {
                         SectionLabel(L("Color de cada widget"))
                         VStack(alignment: .leading, spacing: 12) {
-                            Text(L("Elige un color solo para ese widget. «Como el resto» sigue el ajuste de arriba.")).font(.caption).foregroundStyle(.secondary)
+                            Text(L("Elige un color solo para ese widget. Los demás círculos son colores fijos.")).font(.caption).foregroundStyle(.secondary)
                             ForEach(shown) { kind in
                                 HStack(spacing: 12) {
                                     Text(kind.title).font(.callout.weight(.medium)).frame(width: 110, alignment: .leading)
                                     TintPicker(selection: Binding(get: { settings.widgetLook.tint(kind) }, set: { settings.setStatsTint(kind, $0) }))
                                     Spacer(minLength: 0)
                                 }
+                            }
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(L("= Como el resto: sigue el ajuste de arriba.")).font(.caption).foregroundStyle(.secondary)
+                                Text(L("A Automático: blanco o negro, según la barra de tu Mac.")).font(.caption).foregroundStyle(.secondary)
                             }
                         }.card()
                     }
