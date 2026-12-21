@@ -79,6 +79,9 @@ final class ModoStore {
     private(set) var memory = MemoryUsage()
     /// Apps that couldn't be closed (they usually have a "save" dialog): forcing them is offered
     private(set) var stubborn = false
+    /// Called when a mode was switched (or stopped) without problems, so the menu can close itself.
+    /// If something failed or an app stayed open, it is not called: the window stays to show what happened.
+    var onSwitched: (() -> Void)?
     /// Disk cleaning (nil = screen closed)
     private(set) var cleanPhase: CleanPhase?
     var cleanItems: [CleanItem] = []
@@ -141,7 +144,11 @@ final class ModoStore {
         let result = await runScript(path: scriptPath, args: args) { [weak self] line in self?.log.append(line) }
         stubborn = result.lines.contains { $0.contains("Siguen abiertas") || $0.contains("Still open") }
         readCurrent()
-        phase = .finished(profile, ok: result.status == 0)
+        finish(profile, ok: result.status == 0)
+    }
+
+    private func finish(_ name: String, ok: Bool) {
+        if ok && !stubborn { phase = .idle; log = []; onSwitched?() } else { phase = .finished(name, ok: ok) }
     }
 
     /// Stops the current mode (tuned Ollama, etc.) and reopens the apps that were closed.
@@ -149,7 +156,7 @@ final class ModoStore {
         phase = .working("detener"); log = []
         let result = await runScript(path: scriptPath, args: ["stop"]) { [weak self] line in self?.log.append(line) }
         readCurrent()
-        phase = .finished("detener", ok: result.status == 0)
+        finish("detener", ok: result.status == 0)
     }
 
     // MARK: - Disk cleaning (a separate button, not a mode)

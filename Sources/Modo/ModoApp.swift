@@ -37,6 +37,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         }
         settings.apply()
         PanelController.shared.configure(store: store, stats: stats)
+        store.onSwitched = { [weak self] in self?.closePopovers() }
         PanelController.shared.onShow = { [weak self] in self?.closePopovers() }
         if let dir = ProcessInfo.processInfo.environment["MODO_SNAPSHOT"] { Task { await Snapshot.run(store: store, stats: stats, dir: dir) }; return }
 
