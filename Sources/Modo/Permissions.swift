@@ -65,8 +65,21 @@ final class PermissionsModel {
 
     /// System Events automation (with it Modo knows which apps are open and closes them)
     nonisolated private static func automationStatus(ask: Bool) -> OSStatus {
-        let target = NSAppleEventDescriptor(bundleIdentifier: "com.apple.systemevents")
-        return AEDeterminePermissionToAutomateTarget(target.aeDesc, AEEventClass(typeWildCard), AEEventID(typeWildCard), ask)
+        let bundleID = "com.apple.systemevents"
+        let target = NSAppleEventDescriptor(bundleIdentifier: bundleID)
+        func query() -> OSStatus { AEDeterminePermissionToAutomateTarget(target.aeDesc, AEEventClass(typeWildCard), AEEventID(typeWildCard), ask) }
+        let status = query()
+        // macOS can only answer for a running app. System Events is a background app that often isn't running yet,
+        // which made a granted permission show as "not checked": start it quietly and ask again.
+        guard status == OSStatus(procNotFound), let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else { return status }
+        let config = NSWorkspace.OpenConfiguration()
+        config.activates = false; config.addsToRecentItems = false
+        NSWorkspace.shared.openApplication(at: url, configuration: config) { _, _ in }
+        for _ in 0..<20 {
+            Thread.sleep(forTimeInterval: 0.25)
+            if !NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).isEmpty { break }
+        }
+        return query()
     }
 
     nonisolated private static func state(of status: OSStatus) -> PermissionState {
