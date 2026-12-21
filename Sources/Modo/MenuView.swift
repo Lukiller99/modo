@@ -13,7 +13,7 @@ struct MenuView: View {
                 home
             case .previewing(let name):
                 ScreenHeader(title: ModeStyle.pretty(name), subtitle: L("Mirando qué cambiaría…")) { store.cancel() }
-                HStack(spacing: 10) { ProgressView().controlSize(.small); Text(L("Simulando, no toco nada todavía.")).foregroundStyle(.secondary) }.card()
+                HStack(spacing: 10) { PixelLoader(columns: 4, rows: 3, size: 3, spacing: 1); Text(L("Simulando, no toco nada todavía.")).foregroundStyle(.secondary) }.card()
             case .confirming(let name, let apps):
                 confirmation(name, apps: apps)
             case .working(let name):
@@ -133,7 +133,7 @@ struct MenuView: View {
                 Text(name == "detener" ? L("Deteniendo el modo") : L("Cambiando a %@", ModeStyle.pretty(name))).font(.title3.weight(.bold))
                 Text(name == "detener" ? L("Reabriendo tus apps…") : L("Esto tarda unos segundos.")).font(.callout).foregroundStyle(.secondary)
             }
-            HStack(spacing: 10) { ProgressView().controlSize(.small); Text(L("Trabajando…")).foregroundStyle(.secondary) }.card()
+            HStack(spacing: 10) { PixelLoader(columns: 4, rows: 3, size: 3, spacing: 1); Text(L("Trabajando…")).foregroundStyle(.secondary) }.card()
             if !store.log.isEmpty { LogView(lines: store.log) }
         }
     }

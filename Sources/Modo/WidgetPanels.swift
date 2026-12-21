@@ -186,7 +186,7 @@ private struct ClaudePanel: View {
             Image(systemName: "sparkle").font(.system(size: 22)).foregroundStyle(Theme.claude)
             switch web.state {
             case .signedIn:
-                HStack(spacing: 8) { ProgressView().controlSize(.small); Text(L("Leyendo tu uso en claude.ai…")).font(.callout.weight(.semibold)) }
+                HStack(spacing: 8) { PixelLoader(columns: 4, rows: 3, size: 3, spacing: 1); Text(L("Leyendo tu uso en claude.ai…")).font(.callout.weight(.semibold)) }
             case .failed(let message):
                 Text(L("No pude leer tu uso")).font(.callout.weight(.semibold))
                 Text(message).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)

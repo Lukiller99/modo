@@ -397,7 +397,7 @@ private struct AssistantPane: View {
             }
             HStack(spacing: 10) {
                 switch assistant.phase {
-                case .working: ProgressView().controlSize(.small); Text(editing ? L("Preparando los cambios…") : L("Preparando el borrador…")).font(.callout).foregroundStyle(.secondary)
+                case .working: PixelLoader(columns: 4, rows: 3, size: 3, spacing: 1); Text(editing ? L("Preparando los cambios…") : L("Preparando el borrador…")).font(.callout).foregroundStyle(.secondary)
                 case .failed(let message): Label(message, systemImage: "exclamationmark.triangle.fill").font(.caption).foregroundStyle(Theme.bad).fixedSize(horizontal: false, vertical: true)
                 case .idle: if let why = assistant.missing(assistant.provider) { Text(why).font(.caption).foregroundStyle(.secondary) }
                 }
@@ -409,7 +409,7 @@ private struct AssistantPane: View {
                         .buttonStyle(PrimaryButtonStyle()).disabled(empty || blocked)
                 } else {
                     Button { assistant.suggestIdeas(store: store) } label: {
-                        if assistant.ideasLoading { ProgressView().controlSize(.small) } else { Label(L("Ideas"), systemImage: "lightbulb") }
+                        if assistant.ideasLoading { PixelLoader(columns: 4, rows: 3, size: 3, spacing: 1) } else { Label(L("Ideas"), systemImage: "lightbulb") }
                     }
                     .buttonStyle(SoftButtonStyle(fill: true)).disabled(blocked || assistant.ideasLoading)
                     Button { assistant.propose(store: store, onDraft: showDraft) } label: { Label(L("Crear borrador"), systemImage: "wand.and.stars") }
@@ -441,7 +441,7 @@ private struct AssistantPane: View {
                         Text(p.how).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 6)
-                    if assistant.authBusy == p { ProgressView().controlSize(.small) }
+                    if assistant.authBusy == p { PixelLoader(columns: 4, rows: 3, size: 3, spacing: 1) }
                     if assistant.detected { Chip(text: ready ? L("Listo") : L("Sin conectar"), tint: ready ? Theme.good : Color.secondary) }
                     Image(systemName: selected ? "checkmark.circle.fill" : "circle").foregroundStyle(selected ? Theme.accent : Color.secondary.opacity(0.5))
                 }
@@ -902,7 +902,7 @@ private struct FanAccessCard: View {
             HStack(spacing: 8) {
                 if on { Button(L("Desactivar")) { fans.disablePasswordless() }.buttonStyle(SoftButtonStyle(tint: Theme.bad)) }
                 else { Button(L("Activar sin contraseña")) { fans.enablePasswordless() }.buttonStyle(PrimaryButtonStyle()).fixedSize() }
-                if fans.busy { ProgressView().controlSize(.small); Text(L("Esperando tu contraseña…")).font(.caption).foregroundStyle(.secondary) }
+                if fans.busy { PixelLoader(columns: 4, rows: 3, size: 3, spacing: 1); Text(L("Esperando tu contraseña…")).font(.caption).foregroundStyle(.secondary) }
                 Spacer()
             }.disabled(fans.busy)
             if let message = fans.message {
@@ -969,7 +969,7 @@ private struct GeneralPane: View {
                     if let launch {
                         Toggle("", isOn: Binding(get: { launch }, set: { setLaunch($0) })).labelsHidden().toggleStyle(.switch)
                     } else {
-                        ProgressView().controlSize(.small)
+                        PixelLoader(columns: 4, rows: 3, size: 3, spacing: 1)
                     }
                 }.card()
             }
