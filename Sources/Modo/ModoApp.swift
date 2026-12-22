@@ -24,6 +24,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private var popovers: [WidgetKind: NSPopover] = [:]
     private var timer: Timer?
     private var lastStats = Date.distantPast
+    /// What each icon shows right now, so it is only drawn again when that changes
+    private var drawn: [WidgetKind: String] = [:]
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // A single copy: if another Modo is already open, this one closes (two copies would duplicate the menu bar widgets).
@@ -66,7 +68,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private func rebuildItems() {
         closePopovers()
         for item in items.values { NSStatusBar.system.removeStatusItem(item) }
-        items = [:]
+        items = [:]; drawn = [:]
         for kind in stats.active.reversed() {
             let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
             item.button?.identifier = NSUserInterfaceItemIdentifier(kind.rawValue)
@@ -88,8 +90,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     }
 
     private func updateImages() {
+        // Colors depend on light/dark and the image on the screen's scale; a settings change goes through rebuildItems, which clears `drawn`
+        let context = "\(NSApp.effectiveAppearance.name.rawValue)|\(NSScreen.main?.backingScaleFactor ?? 2)"
         for (kind, item) in items {
             if kind == .modes { updateModesIcon(); continue }
+            let key = WidgetBarView(kind: kind, reading: stats.reading).contentKey + "|" + context
+            guard drawn[kind] != key else { continue }
+            drawn[kind] = key
             item.button?.image = widgetMenuBarImage(kind, reading: stats.reading, compact: settings.statsStyle == .compacto, padding: settings.statsSpacing.padding, look: settings.widgetLook)
         }
     }
@@ -112,8 +119,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private func updateModesIcon() {
         guard let button = items[.modes]?.button else { return }
         let active = store.current != nil
-        button.image = Self.zigzagIcon(bold: active)
         let showName = active && settings.showModeName
+        let key = "\(active)|\(showName)|\(store.current ?? "")"
+        guard drawn[.modes] != key else { return }
+        drawn[.modes] = key
+        button.image = Self.zigzagIcon(bold: active)
         button.imagePosition = showName ? .imageLeading : .imageOnly
         button.title = showName ? " \(store.current ?? "")" : ""
     }
@@ -147,7 +157,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private func closePopovers() { for popover in popovers.values where popover.isShown { popover.performClose(nil) } }
 
     func popoverDidShow(_ notification: Notification) { track(notification, open: true) }
-    func popoverDidClose(_ notification: Notification) { track(notification, open: false) }
+    /// A closed panel is thrown away: kept in memory it would go on updating (and animating) without anyone seeing it
+    func popoverDidClose(_ notification: Notification) {
+        track(notification, open: false)
+        guard let popover = notification.object as? NSPopover, let kind = popovers.first(where: { $0.value === popover })?.key else { return }
+        popovers[kind] = nil
+        DispatchQueue.main.async { popover.contentViewController = nil }      // once AppKit has finished closing it
+    }
     private func track(_ notification: Notification, open: Bool) {
         guard let popover = notification.object as? NSPopover, let kind = popovers.first(where: { $0.value === popover })?.key else { return }
         PopoverTracker.shared.set(kind, open: open)

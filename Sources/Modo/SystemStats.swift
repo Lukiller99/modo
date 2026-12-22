@@ -148,6 +148,7 @@ final class StatsStore {
     @ObservationIgnored var onSettingsChange: (() -> Void)?
 
     @ObservationIgnored private var lastCores: [[UInt64]] = []   // per core: user, system, idle, nice
+    @ObservationIgnored private var spaceReadAt = Date.distantPast
     @ObservationIgnored private var lastIO: (read: Double, write: Double, at: Date)?
     @ObservationIgnored private let tempWorker = TempWorker()
     @ObservationIgnored private let smc = SMC()
@@ -397,11 +398,15 @@ final class StatsStore {
 
     /// Used space the way Finder counts it ("purgeable" counts as free) and disk read/write
     private func readDisk() -> Double? {
-        let url = URL(fileURLWithPath: "/")
-        guard let v = try? url.resourceValues(forKeys: [.volumeTotalCapacityKey, .volumeAvailableCapacityForImportantUsageKey]),
-              let total = v.volumeTotalCapacity, total > 0, let free = v.volumeAvailableCapacityForImportantUsage else { return nil }
         var d = disk
-        d.total = Double(total); d.free = Double(free)
+        // Asking macOS for the free space is slow and it hardly changes: every 30 s, or on each reading while the Disk panel is open
+        if d.total <= 0 || PopoverTracker.shared.open.contains(.disk) || Date().timeIntervalSince(spaceReadAt) >= 30 {
+            let url = URL(fileURLWithPath: "/")
+            guard let v = try? url.resourceValues(forKeys: [.volumeTotalCapacityKey, .volumeAvailableCapacityForImportantUsageKey]),
+                  let total = v.volumeTotalCapacity, total > 0, let free = v.volumeAvailableCapacityForImportantUsage else { return nil }
+            d.total = Double(total); d.free = Double(free)
+            spaceReadAt = Date()
+        }
         if let io = readIO() {
             d.totalRead = io.read; d.totalWritten = io.write
             if let last = lastIO, io.at.timeIntervalSince(last.at) > 0.2 {
@@ -412,7 +417,7 @@ final class StatsStore {
             lastIO = (io.read, io.write, io.at)
         }
         disk = d
-        return 1 - Double(free) / Double(total)
+        return 1 - d.free / d.total
     }
 
     /// Network: counters of the physical interfaces (Wi-Fi and Ethernet, "en*"). They are 32-bit: the differences are added up, which survive overflow.
@@ -747,6 +752,12 @@ struct WidgetBarView: View {
         case .temp: deg(reading.cpuTemp ?? reading.coreTemp)      // the chip average, the same "Chip (average)" as the panel
         default: ""
         }
+    }
+
+    /// Everything the drawing depends on besides the settings: the text and the color step. Same key = same image
+    var contentKey: String {
+        let text = kind == .network ? "\(barRate(reading.netDown)) \(barRate(reading.netUp))" : value
+        return "\(text)|\(fraction > 0.9 ? 2 : fraction > 0.78 ? 1 : 0)"       // the same steps as Theme.level
     }
 
     /// Short speed for the bar: "0", "850K", "1.4M" (no "0K": it gets confused with "OK")

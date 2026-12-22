@@ -797,41 +797,6 @@ private struct FanSpeedBar: View {
     }
 }
 
-/// Keeps count of the propeller's rotation. It adds up what it turns on each frame (computing the angle from the time made it jump
-/// every time the RPM changed, i.e. every second) and speeds up or slows down gradually. It lives outside the view so the rotation
-/// doesn't restart when the screen is redrawn.
-@MainActor
-private final class FanSpin {
-    static let shared = FanSpin()
-    private var turns = 0.0              // accumulated turns (only the fractional part matters)
-    private var speed = 0.15             // turns per second right now
-    private var last: Date?
-
-    func angle(at date: Date, target: Double) -> Double {
-        if let last, date > last {
-            let dt = min(date.timeIntervalSince(last), 0.1)             // if it was hidden for a while, there is no jump
-            speed += (target - speed) * min(1, dt * 2.5)                // the speed change is gradual
-            turns = (turns + speed * dt).truncatingRemainder(dividingBy: 1)
-        }
-        if last.map({ date > $0 }) ?? true { last = date }
-        return turns * 360
-    }
-}
-
-/// Propeller that spins faster the faster the fan goes (to scale: at a real 1,000 RPM nothing would be visible)
-struct SpinningFan: View {
-    let rpm: Double
-    let tint: Color
-    var body: some View {
-        TimelineView(.animation) { context in
-            let angle = FanSpin.shared.angle(at: context.date, target: max(0.15, rpm / 1500))
-            Image(systemName: "fan.fill").font(.system(size: 20)).foregroundStyle(tint).rotationEffect(.degrees(angle))
-        }
-        .frame(width: 40, height: 40)
-        .background(Circle().fill(tint.opacity(0.14)))
-    }
-}
-
 /// Curve chart: temperature horizontal, speed vertical. The five points are dragged with the mouse.
 private struct FanCurveEditor: View {
     let fan: FanInfo
@@ -938,7 +903,8 @@ private struct FanCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
-                SpinningFan(rpm: fan.rpm, tint: Theme.cpu)
+                Image(systemName: "fan.fill").font(.system(size: 20)).foregroundStyle(Theme.cpu)
+                    .frame(width: 40, height: 40).background(Circle().fill(Theme.cpu.opacity(0.14)))
                 VStack(alignment: .leading, spacing: 1) {
                     Text("VENTILADOR").font(.system(size: 10.5, weight: .semibold)).tracking(0.8).foregroundStyle(.secondary)
                     Text("\(Int(fan.rpm.rounded())) RPM").font(.system(size: 22, weight: .medium, design: .rounded)).monospacedDigit().lineLimit(1).fixedSize()
